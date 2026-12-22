@@ -104,10 +104,14 @@ jobs:
               echo "::error::Decoded upload-keystore.jks is too small (${SIZE} bytes). Re-encode with 'base64 -w 0 upload-keystore.jks' and update ANDROID_KEYSTORE_BASE64."
               exit 1
             fi
-            keytool -list \
+            if ! keytool -list \
               -keystore android/app/upload-keystore.jks \
               -storepass "$KEYSTORE_PASSWORD" \
-              -alias "$KEY_ALIAS" > /dev/null
+              -alias "$KEY_ALIAS"; then
+              echo "::error::Keystore verification failed. Trying without -alias to see if the password or alias is wrong:"
+              keytool -list -keystore android/app/upload-keystore.jks -storepass "$KEYSTORE_PASSWORD" || true
+              exit 1
+            fi
             echo "ANDROID_KEYSTORE_PATH=upload-keystore.jks" >> "$GITHUB_ENV"
             echo "Release signing verified and configured."
           else
