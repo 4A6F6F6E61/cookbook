@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import '../../../app/l10n/app_strings.dart';
 import '../../../core/constants/cookbook_constants.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../../data/models/shopping_item.dart';
@@ -29,16 +30,19 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   Future<void> _addItem() async {
     final text = _addController.text.trim();
     if (text.isEmpty) return;
+    final s = AppStrings.of(context);
     setState(() => _adding = true);
     try {
-      await widget.store.addManualShoppingItem(text);
+      await widget.store.addManualShoppingItem(text, isGerman: s.isDe);
       _addController.clear();
     } catch (e) {
       if (!mounted) return;
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.destructive,
-          title: const Text('Could not add item'),
+          title: Text(
+            s.tr('Artikel konnte nicht hinzugefügt werden', 'Could not add item'),
+          ),
           description: Text(e.toString()),
         ),
       );
@@ -48,10 +52,15 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   }
 
   Future<void> _clearChecked() async {
+    final s = AppStrings.of(context);
     await widget.store.clearCheckedShoppingItems();
     if (!mounted) return;
     UnaToaster.of(context).show(
-      const UnaToast(title: Text('Cleared checked items')),
+      UnaToast(
+        title: Text(
+          s.tr('Abgehakte Artikel entfernt', 'Cleared checked items'),
+        ),
+      ),
     );
   }
 
@@ -59,22 +68,31 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
 
     return ListenableBuilder(
       listenable: widget.store,
       builder: (context, _) {
         final items = widget.store.shoppingItems;
+        final byId = {for (final i in widget.store.ingredients) i.id: i};
         final active = items.where((i) => !i.isChecked).toList();
         final checked = items.where((i) => i.isChecked).toList();
 
-        // Group active items by grocery aisle in canonical category order
+        String displayItemName(ShoppingItem item) {
+          if (item.ingredientId != null && byId.containsKey(item.ingredientId)) {
+            return byId[item.ingredientId]!.localizedName(isGerman: s.isDe);
+          }
+          return item.name;
+        }
+
         final grouped = <String, List<ShoppingItem>>{};
         for (final cat in CookbookConstants.ingredientCategories) {
           final matching = active.where((i) => i.category == cat).toList();
           if (matching.isNotEmpty) grouped[cat] = matching;
         }
         final remaining = active
-            .where((i) => !CookbookConstants.ingredientCategories.contains(i.category))
+            .where((i) =>
+                !CookbookConstants.ingredientCategories.contains(i.category))
             .toList();
         if (remaining.isNotEmpty) {
           grouped.putIfAbsent('Other', () => []).addAll(remaining);
@@ -91,30 +109,42 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 PageHeader(
-                  title: 'Shopping List',
+                  title: s.tr('Einkaufsliste', 'Shopping List'),
                   subtitle: items.isEmpty
-                      ? 'Automatically grouped by grocery aisle.'
-                      : '${active.length} to buy · ${checked.length} checked off',
+                      ? s.tr(
+                          'Automatisch nach Supermarkt-Abteilung gruppiert.',
+                          'Automatically grouped by grocery aisle.',
+                        )
+                      : s.tr(
+                          '${active.length} offen · ${checked.length} im Korb',
+                          '${active.length} to buy · ${checked.length} checked off',
+                        ),
                   actions: [
                     if (checked.isNotEmpty)
                       UnaButton.outline(
                         leading:
                             const PhosphorIcon(PhosphorIconsRegular.broom),
                         onPressed: _clearChecked,
-                        child: Text('Clear checked (${checked.length})'),
+                        child: Text(
+                          s.tr(
+                            'Erledigte entfernen (${checked.length})',
+                            'Clear checked (${checked.length})',
+                          ),
+                        ),
                       ),
                   ],
                 ),
-
-                // Quick add card
                 UnaCard(
                   child: Row(
                     children: [
                       Expanded(
                         child: UnaTextField(
                           controller: _addController,
-                          placeholder: const Text(
-                            'Quick add: e.g. 500g chicken breast, 2 avocados…',
+                          placeholder: Text(
+                            s.tr(
+                              'Schnell hinzufügen: z. B. 500g Hähnchenbrust, 2 Avocados…',
+                              'Quick add: e.g. 500g chicken breast, 2 avocados…',
+                            ),
                           ),
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => _addItem(),
@@ -126,26 +156,36 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                         leading:
                             const PhosphorIcon(PhosphorIconsRegular.plus),
                         onPressed: _adding ? null : _addItem,
-                        child: const Text('Add'),
+                        child: Text(s.add),
                       ),
                     ],
                   ),
                 ),
-
                 if (items.isEmpty)
-                  const UnaCard(
+                  UnaCard(
                     child: UnaEmpty(
-                      icon: PhosphorIcon(PhosphorIconsRegular.shoppingCart),
-                      title: Text('Your shopping list is empty'),
+                      icon:
+                          const PhosphorIcon(PhosphorIconsRegular.shoppingCart),
+                      title: Text(
+                        s.tr(
+                          'Deine Einkaufsliste ist leer',
+                          'Your shopping list is empty',
+                        ),
+                      ),
                       description: Text(
-                        'Add items above, tap "Shop" on any recipe, or generate a full week\'s list from your Meal Plan.',
+                        s.tr(
+                          'Füge oben Artikel hinzu, tippe in einem Rezept auf „Einkaufen“ oder erstelle die Liste aus deinem Wochenplan.',
+                          'Add items above, tap "Shop" on any recipe, or generate a full week\'s list from your Meal Plan.',
+                        ),
                       ),
                     ),
                   )
                 else ...[
                   for (final entry in grouped.entries)
                     UnaListSection(
-                      header: Text('${entry.key} (${entry.value.length})'),
+                      header: Text(
+                        '${s.ingredientCategory(entry.key)} (${entry.value.length})',
+                      ),
                       children: [
                         for (final item in entry.value)
                           UnaSwipeActions(
@@ -155,7 +195,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                 icon: const PhosphorIcon(
                                   PhosphorIconsRegular.trash,
                                 ),
-                                label: 'Delete',
+                                label: s.delete,
                                 destructive: true,
                                 onPressed: () => true,
                               ),
@@ -163,10 +203,10 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                             onRemoved: () =>
                                 widget.store.removeShoppingItem(item),
                             child: UnaCheckboxListTile(
-                              title: Text(item.name),
-                              secondary: item.formattedQuantity.isNotEmpty
+                              title: Text(displayItemName(item)),
+                              secondary: item.formatQuantity(s).isNotEmpty
                                   ? Text(
-                                      item.formattedQuantity,
+                                      item.formatQuantity(s),
                                       style: theme.textTheme.small.copyWith(
                                         fontWeight: FontWeight.w600,
                                         color: scheme.foreground,
@@ -182,7 +222,12 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                     ),
                   if (checked.isNotEmpty)
                     UnaListSection(
-                      header: Text('In basket (${checked.length})'),
+                      header: Text(
+                        s.tr(
+                          'Im Einkaufskorb (${checked.length})',
+                          'In basket (${checked.length})',
+                        ),
+                      ),
                       children: [
                         for (final item in checked)
                           UnaSwipeActions(
@@ -192,7 +237,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                 icon: const PhosphorIcon(
                                   PhosphorIconsRegular.trash,
                                 ),
-                                label: 'Delete',
+                                label: s.delete,
                                 destructive: true,
                                 onPressed: () => true,
                               ),
@@ -201,15 +246,15 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                 widget.store.removeShoppingItem(item),
                             child: UnaCheckboxListTile(
                               title: Text(
-                                item.name,
+                                displayItemName(item),
                                 style: theme.textTheme.p.copyWith(
                                   decoration: TextDecoration.lineThrough,
                                   color: scheme.mutedForeground,
                                 ),
                               ),
-                              secondary: item.formattedQuantity.isNotEmpty
+                              secondary: item.formatQuantity(s).isNotEmpty
                                   ? Text(
-                                      item.formattedQuantity,
+                                      item.formatQuantity(s),
                                       style: theme.textTheme.caption,
                                     )
                                   : null,

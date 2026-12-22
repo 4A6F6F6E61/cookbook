@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
-import '../../../core/constants/cookbook_constants.dart';
+import '../../../app/l10n/app_strings.dart';
 import '../../../core/nutrition/nutrition_calculator.dart';
 import '../../../core/widgets/recipe_image.dart';
 import '../../../data/models/recipe.dart';
@@ -32,30 +32,33 @@ class RecipeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
 
     return UnaContextMenuRegion(
       items: [
         UnaMenuItem(
           leading: const PhosphorIcon(PhosphorIconsRegular.pencilSimple),
           onPressed: onEdit,
-          child: const Text('Edit recipe'),
+          child: Text(s.tr('Rezept bearbeiten', 'Edit recipe')),
         ),
         UnaMenuItem(
           leading: const PhosphorIcon(PhosphorIconsRegular.calendarPlus),
           onPressed: onAddToMealPlan,
-          child: const Text('Plan for meal'),
+          child: Text(s.tr('Zum Wochenplan hinzufügen', 'Plan for meal')),
         ),
         UnaMenuItem(
           leading: const PhosphorIcon(PhosphorIconsRegular.shoppingCartSimple),
           onPressed: onAddToShoppingList,
-          child: const Text('Add to shopping list'),
+          child: Text(
+            s.tr('Auf die Einkaufsliste', 'Add to shopping list'),
+          ),
         ),
         const UnaMenuDivider(),
         UnaMenuItem(
           leading: const PhosphorIcon(PhosphorIconsRegular.trash),
           destructive: true,
           onPressed: onDelete,
-          child: const Text('Delete recipe'),
+          child: Text(s.tr('Rezept löschen', 'Delete recipe')),
         ),
       ],
       child: UnaCard(
@@ -65,7 +68,6 @@ class RecipeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Cover photo with floating scrim badges
             Stack(
               children: [
                 AspectRatio(
@@ -90,7 +92,7 @@ class RecipeCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     child: Text(
-                      recipe.category,
+                      s.recipeCategory(recipe.category),
                       style: theme.textTheme.caption.copyWith(
                         color: scheme.foreground,
                         fontWeight: FontWeight.w600,
@@ -108,8 +110,11 @@ class RecipeCard extends StatelessWidget {
                     child: UnaIconButton.ghost(
                       size: UnaButtonSize.sm,
                       semanticLabel: recipe.isFavorite
-                          ? 'Remove from favorites'
-                          : 'Add to favorites',
+                          ? s.tr(
+                              'Aus Favoriten entfernen',
+                              'Remove from favorites',
+                            )
+                          : s.tr('Zu Favoriten hinzufügen', 'Add to favorites'),
                       icon: PhosphorIcon(
                         recipe.isFavorite
                             ? PhosphorIconsFill.heart
@@ -156,8 +161,6 @@ class RecipeCard extends StatelessWidget {
                   ),
               ],
             ),
-
-            // Body content
             UnaPadding.all(
               4,
               child: UnaColumn(
@@ -186,7 +189,8 @@ class RecipeCard extends StatelessWidget {
                           icon: const PhosphorIcon(
                             PhosphorIconsRegular.dotsThree,
                           ),
-                          semanticLabel: 'Recipe options',
+                          semanticLabel:
+                              s.tr('Rezept-Optionen', 'Recipe options'),
                           onPressed: controller.toggle,
                         ),
                         items: [
@@ -195,21 +199,31 @@ class RecipeCard extends StatelessWidget {
                               PhosphorIconsRegular.pencilSimple,
                             ),
                             onPressed: onEdit,
-                            child: const Text('Edit'),
+                            child: Text(s.edit),
                           ),
                           UnaMenuItem(
                             leading: const PhosphorIcon(
                               PhosphorIconsRegular.calendarPlus,
                             ),
                             onPressed: onAddToMealPlan,
-                            child: const Text('Add to meal plan'),
+                            child: Text(
+                              s.tr(
+                                'Zum Wochenplan hinzufügen',
+                                'Add to meal plan',
+                              ),
+                            ),
                           ),
                           UnaMenuItem(
                             leading: const PhosphorIcon(
                               PhosphorIconsRegular.shoppingCartSimple,
                             ),
                             onPressed: onAddToShoppingList,
-                            child: const Text('Add to shopping list'),
+                            child: Text(
+                              s.tr(
+                                'Auf die Einkaufsliste',
+                                'Add to shopping list',
+                              ),
+                            ),
                           ),
                           const UnaMenuDivider(),
                           UnaMenuItem(
@@ -218,7 +232,7 @@ class RecipeCard extends StatelessWidget {
                             ),
                             destructive: true,
                             onPressed: onDelete,
-                            child: const Text('Delete'),
+                            child: Text(s.delete),
                           ),
                         ],
                       ),
@@ -238,16 +252,15 @@ class RecipeCard extends StatelessWidget {
                     children: [
                       _MetaChip(
                         icon: PhosphorIconsRegular.clock,
-                        label: '${recipe.totalTimeMinutes} min',
+                        label: '${recipe.totalTimeMinutes} ${s.minShort}',
                       ),
                       _MetaChip(
                         icon: PhosphorIconsRegular.users,
-                        label: '${recipe.servings} serv',
+                        label: '${recipe.servings} ${s.servShort}',
                       ),
                       _MetaChip(
                         icon: PhosphorIconsRegular.chefHat,
-                        label:
-                            CookbookConstants.difficultyLabel(recipe.difficulty),
+                        label: s.difficultyLabel(recipe.difficulty),
                       ),
                       if (nutrition.hasData)
                         _MetaChip(
@@ -275,7 +288,10 @@ class RecipeCard extends StatelessWidget {
                           UnaRating(
                             value: recipe.rating!.toDouble(),
                             size: 14,
-                            semanticLabel: '${recipe.rating} out of 5 stars',
+                            semanticLabel: s.tr(
+                              '${recipe.rating} von 5 Sternen',
+                              '${recipe.rating} out of 5 stars',
+                            ),
                           ),
                         ],
                       ],

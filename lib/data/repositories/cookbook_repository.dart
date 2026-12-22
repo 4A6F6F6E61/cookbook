@@ -248,12 +248,14 @@ class CookbookRepository {
   Future<NutritionEstimateResult> estimateIngredientNutrition(
     String name, {
     bool saveToCatalog = true,
+    String language = 'de',
   }) async {
     final response = await _client.functions.invoke(
       SupabaseConfig.estimateNutritionFunction,
       body: {
         'name': name.trim(),
         'saveToCatalog': saveToCatalog,
+        'language': language,
       },
     );
 

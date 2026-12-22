@@ -8,15 +8,18 @@ import '../data/repositories/cookbook_repository.dart';
 import '../data/state/cookbook_store.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/shell/app_shell.dart';
+import 'l10n/locale_controller.dart';
 import 'theme/theme_controller.dart';
 
 class CookbookApp extends StatefulWidget {
   const CookbookApp({
     required this.themeController,
+    required this.localeController,
     super.key,
   });
 
   final ThemeController themeController;
+  final LocaleController localeController;
 
   @override
   State<CookbookApp> createState() => _CookbookAppState();
@@ -57,18 +60,25 @@ class _CookbookAppState extends State<CookbookApp> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.themeController,
+      listenable: Listenable.merge([
+        widget.themeController,
+        widget.localeController,
+      ]),
       builder: (context, _) {
+        final isDe = widget.localeController.isGerman;
         return UnaApp(
-          title: 'Atelier Cookbook',
+          title: isDe ? 'Atelier Kochbuch' : 'Atelier Cookbook',
+          locale: widget.localeController.locale,
+          supportedLocales: LocaleController.supportedLocales,
           theme: widget.themeController.lightTheme,
           darkTheme: widget.themeController.darkTheme,
           themeMode: widget.themeController.themeMode,
           home: _session == null
-              ? const AuthScreen()
+              ? AuthScreen(localeController: widget.localeController)
               : AppShell(
                   store: _store,
                   themeController: widget.themeController,
+                  localeController: widget.localeController,
                 ),
         );
       },

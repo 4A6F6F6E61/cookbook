@@ -16,13 +16,16 @@ class ParsedIngredientInput {
 
 abstract final class IngredientParser {
   static const Map<String, String> _unitAliases = {
+    // Metric & English
     'g': 'g',
     'gr': 'g',
     'gram': 'g',
     'grams': 'g',
+    'gramm': 'g',
     'kg': 'kg',
     'kilogram': 'kg',
     'kilograms': 'kg',
+    'kilogramm': 'kg',
     'ml': 'ml',
     'milliliter': 'ml',
     'milliliters': 'ml',
@@ -37,11 +40,19 @@ abstract final class IngredientParser {
     'tbs': 'tbsp',
     'tablespoon': 'tbsp',
     'tablespoons': 'tbsp',
+    'el': 'tbsp',
+    'esslöffel': 'tbsp',
+    'essloeffel': 'tbsp',
     'tsp': 'tsp',
     'teaspoon': 'tsp',
     'teaspoons': 'tsp',
+    'tl': 'tsp',
+    'teelöffel': 'tsp',
+    'teeloeffel': 'tsp',
     'cup': 'cup',
     'cups': 'cup',
+    'tasse': 'cup',
+    'tassen': 'cup',
     'oz': 'oz',
     'ounce': 'oz',
     'ounces': 'oz',
@@ -53,16 +64,28 @@ abstract final class IngredientParser {
     'pcs': 'pcs',
     'piece': 'pcs',
     'pieces': 'pcs',
+    'stk': 'pcs',
+    'stück': 'pcs',
+    'stueck': 'pcs',
     'clove': 'clove',
     'cloves': 'clove',
+    'zehe': 'clove',
+    'zehen': 'clove',
     'slice': 'slice',
     'slices': 'slice',
+    'scheibe': 'slice',
+    'scheiben': 'slice',
     'pinch': 'pinch',
     'pinches': 'pinch',
+    'prise': 'pinch',
+    'prisen': 'pinch',
     'bunch': 'bunch',
     'bunches': 'bunch',
+    'bund': 'bunch',
     'can': 'can',
     'cans': 'can',
+    'dose': 'can',
+    'dosen': 'can',
   };
 
   static final Map<String, double> _unicodeFractions = {
@@ -74,19 +97,17 @@ abstract final class IngredientParser {
     '⅛': 0.125,
   };
 
-  /// Parses natural ingredient lines such as:
-  /// - "200g chicken breast, diced"
-  /// - "1.5 tbsp olive oil"
-  /// - "1/2 cup rolled oats"
-  /// - "2 cloves garlic (minced)"
-  /// - "3 eggs"
+  /// Parses natural German or English ingredient lines such as:
+  /// - "200g Hähnchenbrust, gewürfelt" / "200g chicken breast, diced"
+  /// - "2 EL Olivenöl" / "1.5 tbsp olive oil"
+  /// - "2 Zehen Knoblauch (gehackt)" / "2 cloves garlic (minced)"
+  /// - "3 Eier" / "3 eggs"
   static ParsedIngredientInput parse(String raw) {
     var text = raw.trim();
     if (text.isEmpty) {
       return const ParsedIngredientInput(name: '');
     }
 
-    // Extract notes after comma or inside trailing parentheses
     var notes = '';
     final parenMatch = RegExp(r'\(([^)]+)\)\s*$').firstMatch(text);
     if (parenMatch != null) {
@@ -101,14 +122,12 @@ abstract final class IngredientParser {
     double? quantity;
     var unit = '';
 
-    // Normalize leading unicode fractions (e.g., "1 ½" or "½")
     for (final entry in _unicodeFractions.entries) {
       if (text.contains(entry.key)) {
         text = text.replaceAll(entry.key, ' ${entry.value} ').trim();
       }
     }
 
-    // Match leading mixed number ("1 1/2"), fraction ("1/2"), or decimal ("200" / "1.5" / "1,5")
     final qtyRegex = RegExp(
       r'^(?:(\d+)\s+(\d+)\s*/\s*(\d+)|(\d+)\s*/\s*(\d+)|(\d+(?:[.,]\d+)?))\s*(.*)$',
     );
@@ -129,9 +148,9 @@ abstract final class IngredientParser {
       text = (qtyMatch.group(7) ?? '').trim();
     }
 
-    // Match unit token at the start of remaining text (supports "200g ..." or "2 tbsp ...")
     if (text.isNotEmpty) {
-      final tokenMatch = RegExp(r'^([a-zA-Z]+)\.?(?:\s+(.*))?$').firstMatch(text);
+      final tokenMatch =
+          RegExp(r'^([a-zA-ZäöüÄÖÜß]+)\.?(?:\s+(.*))?$').firstMatch(text);
       if (tokenMatch != null) {
         final candidate = tokenMatch.group(1)!.toLowerCase();
         final rest = (tokenMatch.group(2) ?? '').trim();
@@ -143,12 +162,13 @@ abstract final class IngredientParser {
       }
     }
 
-    // Strip leading "of " (e.g. "1 cup of milk" -> "milk")
-    if (text.toLowerCase().startsWith('of ')) {
+    final lower = text.toLowerCase();
+    if (lower.startsWith('of ')) {
       text = text.substring(3).trim();
+    } else if (lower.startsWith('von ')) {
+      text = text.substring(4).trim();
     }
 
-    // Default unit for bare countable numbers like "3 eggs"
     if (quantity != null && unit.isEmpty) {
       unit = 'pcs';
     }
@@ -162,26 +182,34 @@ abstract final class IngredientParser {
     );
   }
 
-  /// Finds the closest matching [Ingredient] in [catalog] (exact, singular/plural, or prefix).
+  /// Finds the closest matching [Ingredient] in [catalog] across English and German names.
   static Ingredient? findBestMatch(String query, List<Ingredient> catalog) {
     final normalized = _cleanForMatch(query);
     if (normalized.isEmpty) return null;
 
-    // 1. Exact normalized match
-    for (final item in catalog) {
-      if (_cleanForMatch(item.name) == normalized) return item;
-    }
-
-    // 2. Singularized exact match (e.g., "eggs" -> "egg", "tomatoes" -> "tomato")
     final singular = _singularize(normalized);
-    for (final item in catalog) {
-      if (_singularize(_cleanForMatch(item.name)) == singular) return item;
+
+    bool matchesCandidate(String candidateRaw) {
+      final candidate = _cleanForMatch(candidateRaw);
+      if (candidate == normalized) return true;
+      if (_singularize(candidate) == singular) return true;
+      final base = _cleanForMatch(candidateRaw.split('(').first);
+      if (base == normalized || _singularize(base) == singular) return true;
+      return false;
     }
 
-    // 3. Base name before parentheses (e.g., "pasta" -> "Pasta (Dry)")
+    // 1. Exact match on either EN or DE name
     for (final item in catalog) {
-      final base = _cleanForMatch(item.name.split('(').first);
-      if (base == normalized || _singularize(base) == singular) {
+      if (_cleanForMatch(item.name) == normalized ||
+          (item.nameDe != null && _cleanForMatch(item.nameDe!) == normalized)) {
+        return item;
+      }
+    }
+
+    // 2. Singularized or parenthetical-stripped match on EN or DE
+    for (final item in catalog) {
+      if (matchesCandidate(item.name) ||
+          (item.nameDe != null && matchesCandidate(item.nameDe!))) {
         return item;
       }
     }
@@ -194,6 +222,32 @@ abstract final class IngredientParser {
   }
 
   static String _singularize(String word) {
+    // Common German culinary plurals
+    const irregular = {
+      'eier': 'ei',
+      'äpfel': 'apfel',
+      'kartoffeln': 'kartoffel',
+      'zwiebeln': 'zwiebel',
+      'tomaten': 'tomate',
+      'karotten': 'karotte',
+      'möhren': 'karotte',
+      'möhre': 'karotte',
+      'gurken': 'gurke',
+      'zitronen': 'zitrone',
+      'limetten': 'limette',
+      'bananen': 'banane',
+      'auberginen': 'aubergine',
+      'frühlingszwiebeln': 'frühlingszwiebel',
+      'süßkartoffeln': 'süßkartoffel',
+      'avocados': 'avocado',
+      'erdbeeren': 'erdbeeren',
+      'blaubeeren': 'blaubeeren',
+      'heidelbeeren': 'blaubeeren',
+      'nudeln': 'nudeln',
+    };
+    if (irregular.containsKey(word)) return irregular[word]!;
+
+    // English plurals
     if (word.endsWith('ies') && word.length > 4) {
       return '${word.substring(0, word.length - 3)}y';
     }

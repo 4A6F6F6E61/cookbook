@@ -4,6 +4,7 @@ An advanced Flutter cookbook application built with **`una: ^0.1.5`** and backed
 
 ## Features
 
+- **Bilingual (Deutsch & English)**: Defaults to German with an instant language switcher in **Einstellungen / Settings** and on the sign-in screen. Translates the entire UI, all 119 pre-seeded USDA ingredients (`name_de`), units (`EL`, `TL`, `Stk.`, `Zehe`, etc.), categories, dates, and starter recipes.
 - **Recipe Library**: Search by title, ingredient, cuisine, or tag; filter by category & favorites; sort by recency, speed, calories, rating, or A–Z; 1-tap curated starter recipes.
 - **Cover Photo Uploads**: Upload, preview, replace, and delete cover images in Supabase Storage (`cookbook-images/<user_id>/...`).
 - **Hybrid Smart Ingredients & Live Nutrition**:

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import '../../../app/l10n/app_strings.dart';
 import '../../../core/constants/cookbook_constants.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../../data/models/meal_plan_entry.dart';
@@ -21,9 +22,12 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   bool _generatingShopping = false;
 
   Future<void> _generateShoppingList() async {
+    final s = AppStrings.of(context);
     setState(() => _generatingShopping = true);
     try {
-      final count = await widget.store.generateShoppingListFromCurrentWeek();
+      final count = await widget.store.generateShoppingListFromCurrentWeek(
+        isGerman: s.isDe,
+      );
       if (!mounted) return;
       UnaToaster.of(context).show(
         UnaToast(
@@ -32,13 +36,22 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
               : UnaToastVariant.neutral,
           title: Text(
             count > 0
-                ? 'Shopping list updated'
-                : 'No meals planned this week',
+                ? s.tr('Einkaufsliste aktualisiert', 'Shopping list updated')
+                : s.tr(
+                    'Keine Mahlzeiten in dieser Woche geplant',
+                    'No meals planned this week',
+                  ),
           ),
           description: Text(
             count > 0
-                ? 'Added & merged $count ingredient lines from this week\'s plan.'
-                : 'Add recipes to days below first.',
+                ? s.tr(
+                    '$count Zutaten aus dem Wochenplan hinzugefügt & zusammengefasst.',
+                    'Added & merged $count ingredient lines from this week\'s plan.',
+                  )
+                : s.tr(
+                    'Füge zuerst Rezepte zu den Tagen unten hinzu.',
+                    'Add recipes to days below first.',
+                  ),
           ),
         ),
       );
@@ -47,7 +60,12 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.destructive,
-          title: const Text('Could not generate shopping list'),
+          title: Text(
+            s.tr(
+              'Einkaufsliste konnte nicht erstellt werden',
+              'Could not generate shopping list',
+            ),
+          ),
           description: Text(e.toString()),
         ),
       );
@@ -57,13 +75,17 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   }
 
   Future<void> _openPlanMealSheet(DateTime date) async {
+    final s = AppStrings.of(context);
     final recipes = widget.store.recipes;
     if (recipes.isEmpty) {
       UnaToaster.of(context).show(
-        const UnaToast(
-          title: Text('Add a recipe first'),
+        UnaToast(
+          title: Text(s.tr('Zuerst ein Rezept anlegen', 'Add a recipe first')),
           description: Text(
-            'Create or load starter recipes in the Recipes tab before planning meals.',
+            s.tr(
+              'Erstelle oder lade Starter-Rezepte im Reiter „Rezepte“, bevor du Mahlzeiten einplanst.',
+              'Create or load starter recipes in the Recipes tab before planning meals.',
+            ),
           ),
         ),
       );
@@ -78,11 +100,13 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       context: context,
       builder: (sheetCtx) => StatefulBuilder(
         builder: (context, setSheetState) => UnaSheet(
-          title: Text('Plan meal · ${DateFormat.MMMEd().format(date)}'),
+          title: Text(
+            '${s.tr('Mahlzeit planen', 'Plan meal')} · ${s.formatWeekdayMonthDay(date)}',
+          ),
           actions: [
             UnaButton.outline(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(s.cancel),
             ),
             UnaButton(
               onPressed: selectedRecipeId == null
@@ -97,13 +121,18 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                       );
                       if (!mounted) return;
                       UnaToaster.of(this.context).show(
-                        const UnaToast(
+                        UnaToast(
                           variant: UnaToastVariant.success,
-                          title: Text('Meal added to plan'),
+                          title: Text(
+                            s.tr(
+                              'Mahlzeit eingeplant',
+                              'Meal added to plan',
+                            ),
+                          ),
                         ),
                       );
                     },
-              child: const Text('Add Meal'),
+              child: Text(s.tr('Einplanen', 'Add Meal')),
             ),
           ],
           child: UnaColumn(
@@ -113,8 +142,9 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             children: [
               UnaSelect<String>.withSearch(
                 value: selectedRecipeId,
-                placeholder: const Text('Choose a recipe'),
-                searchPlaceholder: const Text('Search recipes…'),
+                placeholder: Text(s.tr('Rezept auswählen', 'Choose a recipe')),
+                searchPlaceholder:
+                    Text(s.tr('Rezepte suchen…', 'Search recipes…')),
                 onChanged: (id) {
                   if (id == null) return;
                   final match = widget.store.recipeById(id);
@@ -138,19 +168,19 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                   for (final type in CookbookConstants.mealTypes)
                     UnaSegment(
                       value: type,
-                      label: Text(CookbookConstants.mealTypeLabel(type)),
+                      label: Text(s.mealTypeLabel(type)),
                     ),
                 ],
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Servings', style: UnaTheme.of(context).textTheme.p),
+                  Text(s.servings, style: UnaTheme.of(context).textTheme.p),
                   UnaNumberField.stepper(
                     value: servings,
                     min: 1,
                     max: 24,
-                    semanticLabel: 'Servings',
+                    semanticLabel: s.servings,
                     onChanged: (v) =>
                         setSheetState(() => servings = v?.toInt() ?? 1),
                   ),
@@ -167,6 +197,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
 
     return ListenableBuilder(
       listenable: widget.store,
@@ -182,7 +213,6 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
           for (final day in days) widget.store.dayNutrition(day).calories,
         ];
         final hasAnyCalories = dailyCalories.any((c) => c > 0);
-
         final today = DateTime.now();
 
         return UnaRefreshIndicator(
@@ -196,9 +226,9 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 PageHeader(
-                  title: 'Meal Plan',
+                  title: s.navMealPlan,
                   subtitle:
-                      '${DateFormat.MMMd().format(weekStart)} – ${DateFormat.MMMd().format(weekEnd)}',
+                      '${s.formatMonthDay(weekStart)} – ${s.formatMonthDay(weekEnd)}',
                   actions: [
                     UnaButton.outline(
                       loading: _generatingShopping,
@@ -209,12 +239,10 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                               widget.store.mealPlans.isEmpty
                           ? null
                           : _generateShoppingList,
-                      child: const Text('Shop Week'),
+                      child: Text(s.tr('Woche einkaufen', 'Shop Week')),
                     ),
                   ],
                 ),
-
-                // Week navigation controls
                 UnaCard(
                   child: Row(
                     children: [
@@ -222,7 +250,8 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                         icon: const PhosphorIcon(
                           PhosphorIconsRegular.caretLeft,
                         ),
-                        semanticLabel: 'Previous week',
+                        semanticLabel:
+                            s.tr('Vorherige Woche', 'Previous week'),
                         onPressed: () => widget.store.changeWeek(-1),
                       ),
                       Expanded(
@@ -230,7 +259,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                           child: UnaButton.ghost(
                             onPressed: widget.store.goToCurrentWeek,
                             child: Text(
-                              '${DateFormat.MMMd().format(weekStart)} – ${DateFormat.yMMMd().format(weekEnd)}',
+                              '${s.formatMonthDay(weekStart)} – ${s.formatFullMonthDay(weekEnd)}',
                               style: theme.textTheme.large.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -242,39 +271,46 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                         icon: const PhosphorIcon(
                           PhosphorIconsRegular.caretRight,
                         ),
-                        semanticLabel: 'Next week',
+                        semanticLabel: s.tr('Nächste Woche', 'Next week'),
                         onPressed: () => widget.store.changeWeek(1),
                       ),
                     ],
                   ),
                 ),
-
-                // Weekly Calories Bar Chart
                 if (hasAnyCalories)
                   UnaCard(
-                    title: const Text('Weekly Nutrition Overview'),
+                    title: Text(
+                      s.tr(
+                        'Wöchentliche Nährwertübersicht',
+                        'Weekly Nutrition Overview',
+                      ),
+                    ),
                     description: Text(
-                      'Daily goal: ${prefs.dailyCaloriesGoal} kcal · ${prefs.dailyProteinGoal}g protein',
+                      s.tr(
+                        'Tagesziel: ${prefs.dailyCaloriesGoal} kcal · ${prefs.dailyProteinGoal}g Protein',
+                        'Daily goal: ${prefs.dailyCaloriesGoal} kcal · ${prefs.dailyProteinGoal}g protein',
+                      ),
                     ),
                     child: SizedBox(
                       height: 190,
                       child: UnaBarChart(
                         labels: [
-                          for (final d in days) DateFormat.E().format(d),
+                          for (final d in days) s.formatShortWeekday(d),
                         ],
                         valueFormatter: (v) => '${v.round()} kcal',
                         series: [
                           UnaChartSeries(
-                            label: 'Planned kcal',
+                            label: s.tr('Geplante kcal', 'Planned kcal'),
                             values: dailyCalories,
                           ),
                         ],
-                        semanticLabel: 'Planned daily calories for the week',
+                        semanticLabel: s.tr(
+                          'Geplante tägliche Kalorien der Woche',
+                          'Planned daily calories for the week',
+                        ),
                       ),
                     ),
                   ),
-
-                // Day cards
                 for (final day in days)
                   _DayPlanCard(
                     day: day,
@@ -343,34 +379,35 @@ class _DayPlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
     final dayNutr = store.dayNutrition(day);
     final calProgress = (dayNutr.calories / dailyCaloriesGoal).clamp(0.0, 1.0);
 
     return UnaCard(
       title: Row(
         children: [
-          Text(DateFormat.EEEE().format(day)),
+          Text(s.formatWeekday(day)),
           const Gap.sm(),
           Text(
-            DateFormat.MMMd().format(day),
+            s.formatMonthDay(day),
             style: theme.textTheme.muted,
           ),
           if (isToday) ...[
             const Gap.sm(),
-            const UnaBadge(child: Text('Today')),
+            UnaBadge(child: Text(s.today)),
           ],
         ],
       ),
       description: dayNutr.hasData
           ? Text(
-              '${dayNutr.calories.round()} / $dailyCaloriesGoal kcal · ${dayNutr.protein.round()}g / ${dailyProteinGoal}g protein',
+              '${dayNutr.calories.round()} / $dailyCaloriesGoal kcal · ${dayNutr.protein.round()}g / ${dailyProteinGoal}g ${s.protein}',
             )
-          : const Text('Nothing planned yet'),
+          : Text(s.tr('Noch nichts geplant', 'Nothing planned yet')),
       action: UnaButton.outline(
         size: UnaButtonSize.sm,
         leading: const PhosphorIcon(PhosphorIconsRegular.plus),
         onPressed: onPlanMeal,
-        child: const Text('Add'),
+        child: Text(s.add),
       ),
       child: UnaColumn(
         gap: GapSize.sm,
@@ -396,8 +433,8 @@ class _DayPlanCard extends StatelessWidget {
                     title: Text(recipe.title),
                     subtitle: Text(
                       [
-                        CookbookConstants.mealTypeLabel(entry.mealType),
-                        '${entry.servings} serv',
+                        s.mealTypeLabel(entry.mealType),
+                        '${entry.servings} ${s.servShort}',
                         if (nutr.hasData)
                           '${nutr.calories.round()} kcal · ${nutr.protein.round()}g P',
                       ].join(' · '),
@@ -408,7 +445,10 @@ class _DayPlanCard extends StatelessWidget {
                         PhosphorIconsRegular.x,
                         color: scheme.mutedForeground,
                       ),
-                      semanticLabel: 'Remove ${recipe.title} from plan',
+                      semanticLabel: s.tr(
+                        '${recipe.title} aus Plan entfernen',
+                        'Remove ${recipe.title} from plan',
+                      ),
                       onPressed: () => onRemoveEntry(entry),
                     ),
                     onTap: () => onOpenRecipe(recipe),

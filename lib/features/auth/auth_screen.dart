@@ -3,10 +3,15 @@ import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:una/una.dart';
 
+import '../../app/l10n/app_strings.dart';
+import '../../app/l10n/locale_controller.dart';
+
 enum _AuthMode { signIn, signUp }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({this.localeController, super.key});
+
+  final LocaleController? localeController;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -24,6 +29,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
     final email = (form.value['email'] as String? ?? '').trim();
     final password = form.value['password'] as String? ?? '';
+    final s = AppStrings.of(context);
 
     setState(() {
       _submitting = true;
@@ -38,12 +44,10 @@ class _AuthScreenState extends State<AuthScreen> {
         final response = await auth.signUp(email: email, password: password);
         if (mounted && response.session == null) {
           UnaToaster.of(context).show(
-            const UnaToast(
+            UnaToast(
               variant: UnaToastVariant.success,
-              title: Text('Account created'),
-              description: Text(
-                'Check your email to confirm your account, then sign in.',
-              ),
+              title: Text(s.accountCreated),
+              description: Text(s.accountCreatedDesc),
             ),
           );
           setState(() => _mode = _AuthMode.signIn);
@@ -62,6 +66,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
 
     return UnaScaffold(
       body: UnaPageContainer(
@@ -72,7 +77,18 @@ class _AuthScreenState extends State<AuthScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Gap.lg(),
+            if (widget.localeController != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: UnaSegmentedControl<String>(
+                  value: widget.localeController!.languageCode,
+                  onChanged: widget.localeController!.setLanguageCode,
+                  segments: const [
+                    UnaSegment(value: 'de', label: Text('Deutsch')),
+                    UnaSegment(value: 'en', label: Text('English')),
+                  ],
+                ),
+              ),
             UnaColumn(
               gap: GapSize.sm,
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -85,12 +101,12 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 const Gap.xs(),
                 Text(
-                  'Atelier Cookbook',
+                  s.appTitle,
                   style: theme.textTheme.h1,
                   textAlign: TextAlign.center,
                 ),
                 Text(
-                  'Your recipes, live nutrition, weekly meal plans, and smart grocery lists — synced with Supabase.',
+                  s.authSubtitle,
                   style: theme.textTheme.muted,
                   textAlign: TextAlign.center,
                 ),
@@ -98,12 +114,10 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             UnaCard(
               title: Text(
-                _mode == _AuthMode.signIn ? 'Welcome back' : 'Create account',
+                _mode == _AuthMode.signIn ? s.welcomeBack : s.createAccount,
               ),
               description: Text(
-                _mode == _AuthMode.signIn
-                    ? 'Sign in with your Super account to access your cookbook.'
-                    : 'Start building your personal cookbook and meal planner.',
+                _mode == _AuthMode.signIn ? s.signInDesc : s.signUpDesc,
               ),
               child: UnaForm(
                 key: _formKey,
@@ -118,14 +132,14 @@ class _AuthScreenState extends State<AuthScreen> {
                         _mode = value;
                         _errorMessage = null;
                       }),
-                      segments: const [
+                      segments: [
                         UnaSegment(
                           value: _AuthMode.signIn,
-                          label: Text('Sign in'),
+                          label: Text(s.signIn),
                         ),
                         UnaSegment(
                           value: _AuthMode.signUp,
-                          label: Text('Create account'),
+                          label: Text(s.createAccount),
                         ),
                       ],
                     ),
@@ -134,32 +148,32 @@ class _AuthScreenState extends State<AuthScreen> {
                         icon: const PhosphorIcon(
                           PhosphorIconsRegular.warningCircle,
                         ),
-                        title: const Text('Authentication failed'),
+                        title: Text(s.authFailed),
                         description: Text(_errorMessage!),
                       ),
                     UnaTextFormField(
                       id: 'email',
-                      label: const Text('Email'),
-                      placeholder: const Text('chef@example.com'),
+                      label: Text(s.email),
+                      placeholder: Text(s.emailPlaceholder),
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       validator: (v) {
                         final trimmed = v.trim();
                         if (trimmed.isEmpty || !trimmed.contains('@')) {
-                          return 'Enter a valid email address';
+                          return s.emailInvalid;
                         }
                         return null;
                       },
                     ),
                     UnaTextFormField.password(
                       id: 'password',
-                      label: const Text('Password'),
+                      label: Text(s.password),
                       placeholder: const Text('••••••••'),
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _submit(),
                       validator: (v) {
                         if (v.length < 6) {
-                          return 'Password must be at least 6 characters';
+                          return s.passwordTooShort;
                         }
                         return null;
                       },
@@ -169,9 +183,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       loading: _submitting,
                       onPressed: _submitting ? null : _submit,
                       child: Text(
-                        _mode == _AuthMode.signIn
-                            ? 'Sign in'
-                            : 'Create account',
+                        _mode == _AuthMode.signIn ? s.signIn : s.createAccount,
                       ),
                     ),
                   ],
@@ -190,7 +202,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   color: scheme.mutedForeground,
                 ),
                 Text(
-                  'Private by default · Row-level security enabled',
+                  s.privacyBadge,
                   style: theme.textTheme.caption,
                   textAlign: TextAlign.center,
                 ),

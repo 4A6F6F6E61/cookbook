@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:una/una.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../app/l10n/app_strings.dart';
 import '../../../core/constants/cookbook_constants.dart';
 import '../../../core/nutrition/ingredient_parser.dart';
 import '../../../core/nutrition/nutrition_calculator.dart';
@@ -99,6 +100,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Future<void> _pickImage() async {
+    final s = AppStrings.of(context);
     try {
       final picked = await _imagePicker.pickImage(
         source: ImageSource.gallery,
@@ -118,7 +120,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.destructive,
-          title: const Text('Could not pick image'),
+          title: Text(
+            s.tr('Bild konnte nicht ausgewählt werden', 'Could not pick image'),
+          ),
           description: Text(e.toString()),
         ),
       );
@@ -134,23 +138,23 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   void _addQuickIngredient([Ingredient? chosenFromCatalog]) {
+    final s = AppStrings.of(context);
     final raw = _quickIngredientController.text.trim();
     if (raw.isEmpty && chosenFromCatalog == null) return;
 
     if (chosenFromCatalog != null) {
-      // Preserve any leading quantity/unit typed before choosing the suggestion.
       final parsed = IngredientParser.parse(raw);
-      final qty = parsed.quantity ?? (chosenFromCatalog.defaultUnit == 'g' ? 100.0 : 1.0);
-      final unit = parsed.unit.isNotEmpty
-          ? parsed.unit
-          : chosenFromCatalog.defaultUnit;
+      final qty =
+          parsed.quantity ?? (chosenFromCatalog.defaultUnit == 'g' ? 100.0 : 1.0);
+      final unit =
+          parsed.unit.isNotEmpty ? parsed.unit : chosenFromCatalog.defaultUnit;
       setState(() {
         _ingredients.add(
           RecipeIngredient(
             id: _uuid.v4(),
             ingredientId: chosenFromCatalog.id,
             ingredient: chosenFromCatalog,
-            name: chosenFromCatalog.name,
+            name: chosenFromCatalog.localizedName(isGerman: s.isDe),
             quantity: qty,
             unit: unit,
             notes: parsed.notes,
@@ -175,7 +179,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           id: _uuid.v4(),
           ingredientId: matched?.id,
           ingredient: matched,
-          name: matched?.name ?? parsed.name,
+          name: matched?.localizedName(isGerman: s.isDe) ?? parsed.name,
           quantity: parsed.quantity,
           unit: parsed.unit.isNotEmpty
               ? parsed.unit
@@ -189,10 +193,14 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Future<void> _estimateRowNutrition(int index) async {
+    final s = AppStrings.of(context);
     final item = _ingredients[index];
     setState(() => _estimatingRowIds.add(item.id));
     try {
-      final result = await widget.store.estimateAndSaveIngredient(item.name);
+      final result = await widget.store.estimateAndSaveIngredient(
+        item.name,
+        language: s.languageCode,
+      );
       if (!mounted) return;
       setState(() {
         final currentIdx = _ingredients.indexWhere((e) => e.id == item.id);
@@ -203,12 +211,18 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           );
         }
       });
+      final localizedName = result.ingredient.localizedName(isGerman: s.isDe);
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.success,
-          title: Text('Nutrition matched for ${result.ingredient.name}'),
+          title: Text(
+            s.tr(
+              'Nährwerte gefunden für $localizedName',
+              'Nutrition matched for $localizedName',
+            ),
+          ),
           description: Text(
-            '${result.ingredient.caloriesPer100g?.round() ?? 0} kcal / 100g (${result.ingredient.sourceLabel})',
+            '${result.ingredient.caloriesPer100g?.round() ?? 0} kcal / 100g (${s.nutritionSourceLabel(result.ingredient.nutritionSource)})',
           ),
         ),
       );
@@ -217,7 +231,12 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.destructive,
-          title: Text('Could not estimate "${item.name}"'),
+          title: Text(
+            s.tr(
+              '„${item.name}“ konnte nicht geschätzt werden',
+              'Could not estimate "${item.name}"',
+            ),
+          ),
           description: Text(e.toString()),
         ),
       );
@@ -227,8 +246,11 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Future<void> _editIngredientSheet(int index) async {
+    final s = AppStrings.of(context);
     final item = _ingredients[index];
-    final nameCtrl = TextEditingController(text: item.name);
+    final nameCtrl = TextEditingController(
+      text: item.localizedName(isGerman: s.isDe),
+    );
     final notesCtrl = TextEditingController(text: item.notes);
     final sectionCtrl = TextEditingController(text: item.section);
     num? qty = item.quantity;
@@ -238,11 +260,11 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => UnaSheet(
-          title: const Text('Edit ingredient'),
+          title: Text(s.tr('Zutat bearbeiten', 'Edit ingredient')),
           actions: [
             UnaButton.outline(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(s.cancel),
             ),
             UnaButton(
               onPressed: () {
@@ -266,7 +288,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 });
                 Navigator.of(context).pop();
               },
-              child: const Text('Update'),
+              child: Text(s.update),
             ),
           ],
           child: UnaColumn(
@@ -276,7 +298,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             children: [
               UnaTextField(
                 controller: nameCtrl,
-                placeholder: const Text('Ingredient name'),
+                placeholder: Text(s.tr('Name der Zutat', 'Ingredient name')),
               ),
               UnaRow(
                 gap: GapSize.sm,
@@ -288,7 +310,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                       max: 10000,
                       step: 1,
                       decimalDigits: 2,
-                      semanticLabel: 'Quantity',
+                      semanticLabel: s.tr('Menge', 'Quantity'),
                       onChanged: (v) => setSheetState(() => qty = v),
                     ),
                   ),
@@ -297,25 +319,39 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                       value: CookbookConstants.commonUnits.contains(unit)
                           ? unit
                           : null,
-                      placeholder: Text(unit.isEmpty ? 'Unit' : unit),
-                      onChanged: (v) =>
-                          setSheetState(() => unit = v ?? ''),
+                      placeholder: Text(
+                        unit.isEmpty
+                            ? s.tr('Einheit', 'Unit')
+                            : s.unitLabel(unit),
+                      ),
+                      onChanged: (v) => setSheetState(() => unit = v ?? ''),
                       options: [
                         for (final u in CookbookConstants.commonUnits)
-                          UnaSelectOption(value: u, label: u),
+                          UnaSelectOption(value: u, label: s.unitLabel(u)),
                       ],
-                      selectedOptionBuilder: (context, value) => Text(value),
+                      selectedOptionBuilder: (context, value) =>
+                          Text(s.unitLabel(value)),
                     ),
                   ),
                 ],
               ),
               UnaTextField(
                 controller: notesCtrl,
-                placeholder: const Text('Prep note (e.g. finely diced)'),
+                placeholder: Text(
+                  s.tr(
+                    'Hinweis (z. B. fein gewürfelt)',
+                    'Prep note (e.g. finely diced)',
+                  ),
+                ),
               ),
               UnaTextField(
                 controller: sectionCtrl,
-                placeholder: const Text('Section (optional, e.g. For the sauce)'),
+                placeholder: Text(
+                  s.tr(
+                    'Abschnitt (optional, z. B. Für die Soße)',
+                    'Section (optional, e.g. For the sauce)',
+                  ),
+                ),
               ),
             ],
           ),
@@ -347,6 +383,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Future<void> _editStepSheet(int index) async {
+    final s = AppStrings.of(context);
     final step = _steps[index];
     final titleCtrl = TextEditingController(text: step.title);
     final bodyCtrl = TextEditingController(text: step.instruction);
@@ -356,11 +393,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => UnaSheet(
-          title: Text('Edit step ${index + 1}'),
+          title: Text(
+            s.tr('Schritt ${index + 1} bearbeiten', 'Edit step ${index + 1}'),
+          ),
           actions: [
             UnaButton.outline(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(s.cancel),
             ),
             UnaButton(
               onPressed: () {
@@ -376,7 +415,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 });
                 Navigator.of(context).pop();
               },
-              child: const Text('Update'),
+              child: Text(s.update),
             ),
           ],
           child: UnaColumn(
@@ -386,23 +425,31 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             children: [
               UnaTextField(
                 controller: titleCtrl,
-                placeholder: const Text('Step heading (optional)'),
+                placeholder: Text(
+                  s.tr('Überschrift (optional)', 'Step heading (optional)'),
+                ),
               ),
               UnaTextarea(
                 controller: bodyCtrl,
-                placeholder: const Text('Describe this step…'),
+                placeholder: Text(
+                  s.tr('Beschreibe diesen Schritt…', 'Describe this step…'),
+                ),
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Timer (minutes)', style: UnaTheme.of(context).textTheme.p),
+                  Text(
+                    s.tr('Timer (Minuten)', 'Timer (minutes)'),
+                    style: UnaTheme.of(context).textTheme.p,
+                  ),
                   SizedBox(
                     width: 140,
                     child: UnaNumberField(
                       value: mins,
                       min: 0,
                       max: 600,
-                      semanticLabel: 'Step timer minutes',
+                      semanticLabel:
+                          s.tr('Timer in Minuten', 'Step timer minutes'),
                       onChanged: (v) => setSheetState(() => mins = v),
                     ),
                   ),
@@ -421,6 +468,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     final form = _formKey.currentState;
     if (form == null || !form.saveAndValidate()) return;
 
+    final s = AppStrings.of(context);
     final values = form.value;
     final title = (values['title'] as String? ?? '').trim();
     final description = (values['description'] as String? ?? '').trim();
@@ -453,8 +501,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         } catch (_) {}
       }
 
-      final base = widget.initialRecipe ??
-          const Recipe(id: '', userId: '', title: '');
+      final base =
+          widget.initialRecipe ?? const Recipe(id: '', userId: '', title: '');
 
       final draft = base.copyWith(
         title: title,
@@ -482,7 +530,11 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.success,
-          title: Text(_isEditing ? 'Recipe updated' : 'Recipe saved'),
+          title: Text(
+            _isEditing
+                ? s.tr('Rezept aktualisiert', 'Recipe updated')
+                : s.tr('Rezept gespeichert', 'Recipe saved'),
+          ),
           description: Text(saved.title),
         ),
       );
@@ -492,7 +544,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.destructive,
-          title: const Text('Could not save recipe'),
+          title: Text(
+            s.tr('Rezept konnte nicht gespeichert werden', 'Could not save recipe'),
+          ),
           description: Text(e.toString()),
         ),
       );
@@ -505,6 +559,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
 
     final liveTotal = NutritionCalculator.forIngredients(
       _ingredients,
@@ -514,19 +569,21 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         liveTotal.scale(1.0 / (_servings > 0 ? _servings : 1));
 
     final byId = {for (final i in widget.store.ingredients) i.id: i};
-    final byName = {
-      for (final i in widget.store.ingredients) i.normalizedName: i,
-    };
+    final byName = NutritionCalculator.buildNameLookup(widget.store.ingredients);
 
     return UnaScaffold(
       appBar: UnaAppBar(
-        title: Text(_isEditing ? 'Edit Recipe' : 'New Recipe'),
+        title: Text(
+          _isEditing
+              ? s.tr('Rezept bearbeiten', 'Edit Recipe')
+              : s.newRecipe,
+        ),
         actions: [
           UnaButton(
             variant: UnaButtonVariant.primary,
             loading: _saving,
             onPressed: _saving ? null : _save,
-            child: Text(_isEditing ? 'Save' : 'Publish'),
+            child: Text(_isEditing ? s.save : s.publish),
           ),
         ],
       ),
@@ -543,7 +600,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 children: [
                   UnaButton.outline(
                     onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(s.cancel),
                   ),
                   Expanded(
                     child: UnaButton(
@@ -553,7 +610,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                           const PhosphorIcon(PhosphorIconsRegular.floppyDisk),
                       onPressed: _saving ? null : _save,
                       child: Text(
-                        _isEditing ? 'Save Changes' : 'Save Recipe',
+                        _isEditing ? s.saveChanges : s.saveRecipe,
                       ),
                     ),
                   ),
@@ -573,11 +630,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 1. Cover Photo Card (Supabase Storage)
               UnaCard(
-                title: const Text('Cover Photo'),
-                description: const Text(
-                  'Uploaded directly to your Supabase cookbook-images bucket.',
+                title: Text(s.tr('Titelbild', 'Cover Photo')),
+                description: Text(
+                  s.tr(
+                    'Wird direkt im Supabase-Bucket „cookbook-images“ gespeichert.',
+                    'Uploaded directly to your Supabase cookbook-images bucket.',
+                  ),
                 ),
                 action: UnaRow(
                   gap: GapSize.xs,
@@ -590,7 +649,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                       UnaButton.ghost(
                         size: UnaButtonSize.sm,
                         onPressed: _clearImage,
-                        child: const Text('Remove'),
+                        child: Text(s.remove),
                       ),
                     UnaButton.outline(
                       size: UnaButtonSize.sm,
@@ -600,8 +659,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                         _pendingImageBytes != null ||
                                 (!_removedExistingImage &&
                                     _existingImageUrl != null)
-                            ? 'Change Photo'
-                            : 'Upload Photo',
+                            ? s.tr('Foto ändern', 'Change Photo')
+                            : s.tr('Foto hochladen', 'Upload Photo'),
                       ),
                     ),
                   ],
@@ -620,15 +679,16 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                             imageUrl: _removedExistingImage
                                 ? null
                                 : _existingImageUrl,
-                            title: _title.isEmpty ? 'Recipe preview' : _title,
+                            title: _title.isEmpty
+                                ? s.tr('Rezeptvorschau', 'Recipe preview')
+                                : _title,
                           ),
                   ),
                 ),
               ),
 
-              // 2. Basics Card
               UnaCard(
-                title: const Text('Recipe Details'),
+                title: Text(s.tr('Rezeptdetails', 'Recipe Details')),
                 child: UnaColumn(
                   gap: GapSize.md,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -637,18 +697,31 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                     UnaTextFormField(
                       id: 'title',
                       initialValue: _title,
-                      label: const Text('Title'),
-                      placeholder:
-                          const Text('e.g. Lemon Herb Pan-Seared Salmon'),
-                      validator: (v) =>
-                          v.trim().isEmpty ? 'Enter a recipe title' : null,
+                      label: Text(s.tr('Titel', 'Title')),
+                      placeholder: Text(
+                        s.tr(
+                          'z. B. Zitronen-Kräuter-Lachs aus der Pfanne',
+                          'e.g. Lemon Herb Pan-Seared Salmon',
+                        ),
+                      ),
+                      validator: (v) => v.trim().isEmpty
+                          ? s.tr(
+                              'Bitte gib einen Rezepttitel ein',
+                              'Enter a recipe title',
+                            )
+                          : null,
                     ),
                     UnaTextareaFormField(
                       id: 'description',
                       initialValue: _description,
-                      label: const Text('Short description'),
-                      placeholder: const Text(
-                        'A quick note about flavors, texture, or when to serve it…',
+                      label: Text(
+                        s.tr('Kurzbeschreibung', 'Short description'),
+                      ),
+                      placeholder: Text(
+                        s.tr(
+                          'Kurze Notiz zu Geschmack, Konsistenz oder Anlass…',
+                          'A quick note about flavors, texture, or when to serve it…',
+                        ),
                       ),
                     ),
                     LayoutBuilder(
@@ -657,7 +730,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('Category', style: theme.textTheme.small),
+                            Text(
+                              s.tr('Kategorie', 'Category'),
+                              style: theme.textTheme.small,
+                            ),
                             const Gap.xs(),
                             UnaSelect<String>(
                               value: _category,
@@ -667,10 +743,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                               options: [
                                 for (final c
                                     in CookbookConstants.recipeCategories)
-                                  UnaSelectOption(value: c, label: c),
+                                  UnaSelectOption(
+                                    value: c,
+                                    label: s.recipeCategory(c),
+                                  ),
                               ],
                               selectedOptionBuilder: (context, value) =>
-                                  Text(value),
+                                  Text(s.recipeCategory(value)),
                             ),
                           ],
                         );
@@ -678,7 +757,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('Difficulty', style: theme.textTheme.small),
+                            Text(
+                              s.tr('Schwierigkeit', 'Difficulty'),
+                              style: theme.textTheme.small,
+                            ),
                             const Gap.xs(),
                             UnaSegmentedControl<String>(
                               value: _difficulty,
@@ -688,9 +770,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                                 for (final d in CookbookConstants.difficulties)
                                   UnaSegment(
                                     value: d,
-                                    label: Text(
-                                      CookbookConstants.difficultyLabel(d),
-                                    ),
+                                    label: Text(s.difficultyLabel(d)),
                                   ),
                               ],
                             ),
@@ -717,28 +797,32 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                     UnaTextFormField(
                       id: 'cuisine',
                       initialValue: _cuisine,
-                      label: const Text('Cuisine (optional)'),
-                      placeholder:
-                          const Text('e.g. Italian, Japanese, Mediterranean'),
+                      label: Text(s.tr('Küche (optional)', 'Cuisine (optional)')),
+                      placeholder: Text(
+                        s.tr(
+                          'z. B. Italienisch, Japanisch, Mediterran',
+                          'e.g. Italian, Japanese, Mediterranean',
+                        ),
+                      ),
                     ),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final prep = _NumberSlot(
-                          label: 'Prep (min)',
+                          label: s.tr('Vorbereitung (Min.)', 'Prep (min)'),
                           value: _prepMinutes,
                           min: 0,
                           max: 600,
                           onChanged: (v) => setState(() => _prepMinutes = v),
                         );
                         final cook = _NumberSlot(
-                          label: 'Cook (min)',
+                          label: s.tr('Kochzeit (Min.)', 'Cook (min)'),
                           value: _cookMinutes,
                           min: 0,
                           max: 1440,
                           onChanged: (v) => setState(() => _cookMinutes = v),
                         );
                         final serv = _NumberSlot(
-                          label: 'Servings',
+                          label: s.servings,
                           value: _servings,
                           min: 1,
                           max: 50,
@@ -779,17 +863,23 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                         Text('Tags', style: theme.textTheme.small),
                         UnaTagField<String>(
                           values: _tags,
-                          placeholder:
-                              const Text('Type a tag and press Enter…'),
-                          semanticLabel: 'Recipe tags',
+                          placeholder: Text(
+                            s.tr(
+                              'Tag eingeben und Enter drücken…',
+                              'Type a tag and press Enter…',
+                            ),
+                          ),
+                          semanticLabel: s.tr('Rezept-Tags', 'Recipe tags'),
                           labelBuilder: (context, tag) => Text(tag),
                           optionsBuilder: (value) {
                             final q = value.text.trim().toLowerCase();
+                            final suggestions = s.suggestedTags;
                             if (q.isEmpty) {
-                              return CookbookConstants.suggestedTags
-                                  .where((t) => !_tags.contains(t));
+                              return suggestions.where(
+                                (t) => !_tags.contains(t),
+                              );
                             }
-                            return CookbookConstants.suggestedTags.where(
+                            return suggestions.where(
                               (t) =>
                                   !_tags.contains(t) &&
                                   t.toLowerCase().contains(q),
@@ -803,11 +893,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 ),
               ),
 
-              // 3. Smart Hybrid Ingredients Card
               UnaCard(
-                title: const Text('Ingredients'),
-                description: const Text(
-                  'Type naturally like "200g chicken breast, diced" or pick from the nutrition catalog. Unknown items can be estimated with one tap.',
+                title: Text(s.navIngredients),
+                description: Text(
+                  s.tr(
+                    'Einfach natürlich tippen wie „200g Hähnchenbrust, gewürfelt“ oder „2 EL Olivenöl“. Unbekannte Zutaten lassen sich mit einem Tipp schätzen.',
+                    'Type naturally like "200g chicken breast, diced" or pick from the nutrition catalog. Unknown items can be estimated with one tap.',
+                  ),
                 ),
                 child: UnaColumn(
                   gap: GapSize.md,
@@ -820,8 +912,11 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                         Expanded(
                           child: UnaAutocomplete<Ingredient>(
                             controller: _quickIngredientController,
-                            placeholder: const Text(
-                              'e.g. 200g salmon fillet, 2 tbsp olive oil, 3 eggs…',
+                            placeholder: Text(
+                              s.tr(
+                                'z. B. 200g Lachsfilet, 2 EL Olivenöl, 3 Eier…',
+                                'e.g. 200g salmon fillet, 2 tbsp olive oil, 3 eggs…',
+                              ),
                             ),
                             clearable: true,
                             optionsBuilder: (value) {
@@ -830,17 +925,16 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                               final q = parsed.name.trim().toLowerCase();
                               if (q.isEmpty) return const [];
                               return widget.store.ingredients
-                                  .where(
-                                    (i) => i.name.toLowerCase().contains(q),
-                                  )
+                                  .where((i) => i.matchesQuery(q))
                                   .take(8);
                             },
-                            displayStringForOption: (item) => item.name,
+                            displayStringForOption: (item) =>
+                                item.localizedName(isGerman: s.isDe),
                             optionBuilder: (context, item) => Row(
                               children: [
                                 Expanded(
                                   child: Text(
-                                    item.name,
+                                    item.localizedName(isGerman: s.isDe),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -861,16 +955,21 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                           leading:
                               const PhosphorIcon(PhosphorIconsRegular.plus),
                           onPressed: () => _addQuickIngredient(),
-                          child: const Text('Add'),
+                          child: Text(s.add),
                         ),
                       ],
                     ),
                     if (_ingredients.isEmpty)
-                      const UnaEmpty(
-                        icon: PhosphorIcon(PhosphorIconsRegular.carrot),
-                        title: Text('No ingredients yet'),
+                      UnaEmpty(
+                        icon: const PhosphorIcon(PhosphorIconsRegular.carrot),
+                        title: Text(
+                          s.tr('Noch keine Zutaten', 'No ingredients yet'),
+                        ),
                         description: Text(
-                          'Start typing an ingredient above to add it and calculate nutrition live.',
+                          s.tr(
+                            'Tippe oben eine Zutat ein — die Nährwerte werden live berechnet.',
+                            'Start typing an ingredient above to add it and calculate nutrition live.',
+                          ),
                         ),
                       )
                     else
@@ -881,13 +980,20 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                           final moved = _ingredients.removeAt(from);
                           _ingredients.insert(to, moved);
                         }),
-                        itemSemanticLabel: (i) => _ingredients[i].name,
+                        itemSemanticLabel: (i) =>
+                            _ingredients[i].localizedName(isGerman: s.isDe),
                         children: [
                           for (var i = 0; i < _ingredients.length; i++)
                             Builder(
                               key: ValueKey(_ingredients[i].id),
                               builder: (context) {
                                 final item = _ingredients[i];
+                                final resolved =
+                                    NutritionCalculator.resolveIngredient(
+                                  item,
+                                  byId,
+                                  byName,
+                                );
                                 final nutr = NutritionCalculator.forItem(
                                   item,
                                   catalogById: byId,
@@ -895,14 +1001,18 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                                 );
                                 final isEstimating =
                                     _estimatingRowIds.contains(item.id);
-                                final qtyStr = item.formatQuantity();
+                                final qtyStr = item.formatQuantity(strings: s);
+                                final displayName = item.localizedName(
+                                  isGerman: s.isDe,
+                                  resolved: resolved,
+                                );
 
                                 return UnaListTile(
                                   leading: const UnaReorderableDragHandle(),
                                   title: Text(
                                     qtyStr.isNotEmpty
-                                        ? '$qtyStr ${item.name}'
-                                        : item.name,
+                                        ? '$qtyStr $displayName'
+                                        : displayName,
                                   ),
                                   subtitle: [
                                     if (item.section.isNotEmpty)
@@ -936,14 +1046,17 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                                           onPressed: isEstimating
                                               ? null
                                               : () => _estimateRowNutrition(i),
-                                          child: const Text('Estimate'),
+                                          child: Text(
+                                            s.tr('Schätzen', 'Estimate'),
+                                          ),
                                         ),
                                       UnaIconButton.ghost(
                                         size: UnaButtonSize.sm,
                                         icon: const PhosphorIcon(
                                           PhosphorIconsRegular.pencilSimple,
                                         ),
-                                        semanticLabel: 'Edit ${item.name}',
+                                        semanticLabel:
+                                            '${s.edit} $displayName',
                                         onPressed: () =>
                                             _editIngredientSheet(i),
                                       ),
@@ -953,7 +1066,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                                           PhosphorIconsRegular.trash,
                                           color: scheme.destructive,
                                         ),
-                                        semanticLabel: 'Remove ${item.name}',
+                                        semanticLabel:
+                                            '${s.remove} $displayName',
                                         onPressed: () => setState(
                                           () => _ingredients.removeAt(i),
                                         ),
@@ -969,18 +1083,19 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 ),
               ),
 
-              // 4. Live Nutrition Preview
               if (_ingredients.isNotEmpty)
                 NutritionSummaryCard(
                   nutrition: livePerServing,
-                  title: 'Live nutrition preview (per serving)',
+                  title: s.liveNutritionPreview,
                 ),
 
-              // 5. Cooking Steps Card
               UnaCard(
-                title: const Text('Cooking Steps'),
-                description: const Text(
-                  'Drag to reorder. Optional timers launch automatically in Cook Mode.',
+                title: Text(s.tr('Zubereitungsschritte', 'Cooking Steps')),
+                description: Text(
+                  s.tr(
+                    'Per Ziehen sortieren. Optionale Timer starten automatisch im Kochmodus.',
+                    'Drag to reorder. Optional timers launch automatically in Cook Mode.',
+                  ),
                 ),
                 child: UnaColumn(
                   gap: GapSize.md,
@@ -995,7 +1110,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                           final moved = _steps.removeAt(from);
                           _steps.insert(to, moved);
                         }),
-                        itemSemanticLabel: (i) => 'Step ${i + 1}',
+                        itemSemanticLabel: (i) =>
+                            s.tr('Schritt ${i + 1}', 'Step ${i + 1}'),
                         children: [
                           for (var i = 0; i < _steps.length; i++)
                             UnaListTile(
@@ -1004,12 +1120,12 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                               title: Text(
                                 _steps[i].title.isNotEmpty
                                     ? '${i + 1}. ${_steps[i].title}'
-                                    : 'Step ${i + 1}',
+                                    : s.tr('Schritt ${i + 1}', 'Step ${i + 1}'),
                               ),
                               subtitle: Text(
                                 _steps[i].durationMinutes != null &&
                                         _steps[i].durationMinutes! > 0
-                                    ? '${_steps[i].instruction} (${_steps[i].durationMinutes} min)'
+                                    ? '${_steps[i].instruction} (${_steps[i].durationMinutes} ${s.minShort})'
                                     : _steps[i].instruction,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -1023,7 +1139,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                                     icon: const PhosphorIcon(
                                       PhosphorIconsRegular.pencilSimple,
                                     ),
-                                    semanticLabel: 'Edit step ${i + 1}',
+                                    semanticLabel: s.tr(
+                                      'Schritt ${i + 1} bearbeiten',
+                                      'Edit step ${i + 1}',
+                                    ),
                                     onPressed: () => _editStepSheet(i),
                                   ),
                                   UnaIconButton.ghost(
@@ -1032,7 +1151,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                                       PhosphorIconsRegular.trash,
                                       color: scheme.destructive,
                                     ),
-                                    semanticLabel: 'Remove step ${i + 1}',
+                                    semanticLabel: s.tr(
+                                      'Schritt ${i + 1} entfernen',
+                                      'Remove step ${i + 1}',
+                                    ),
                                     onPressed: () =>
                                         setState(() => _steps.removeAt(i)),
                                   ),
@@ -1048,8 +1170,12 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                         Expanded(
                           child: UnaTextField(
                             controller: _newStepTitleController,
-                            placeholder:
-                                const Text('Step title (optional, e.g. Sear)'),
+                            placeholder: Text(
+                              s.tr(
+                                'Schritttitel (optional, z. B. Anbraten)',
+                                'Step title (optional, e.g. Sear)',
+                              ),
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -1058,8 +1184,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                             value: _newStepMinutes,
                             min: 0,
                             max: 600,
-                            placeholder: const Text('Timer (m)'),
-                            semanticLabel: 'Step timer minutes',
+                            placeholder: Text(s.tr('Timer (M)', 'Timer (m)')),
+                            semanticLabel:
+                                s.tr('Timer in Minuten', 'Step timer minutes'),
                             onChanged: (v) =>
                                 setState(() => _newStepMinutes = v?.toInt()),
                           ),
@@ -1068,8 +1195,12 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                     ),
                     UnaTextarea(
                       controller: _newStepInstructionController,
-                      placeholder:
-                          const Text('Write the cooking instruction…'),
+                      placeholder: Text(
+                        s.tr(
+                          'Zubereitungsschritt beschreiben…',
+                          'Write the cooking instruction…',
+                        ),
+                      ),
                     ),
                     Align(
                       alignment: Alignment.centerRight,
@@ -1077,21 +1208,23 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                         leading:
                             const PhosphorIcon(PhosphorIconsRegular.plus),
                         onPressed: _addStep,
-                        child: const Text('Add Step'),
+                        child: Text(s.tr('Schritt hinzufügen', 'Add Step')),
                       ),
                     ),
                   ],
                 ),
               ),
 
-              // 6. Chef Notes Card
               UnaCard(
-                title: const Text('Chef Notes'),
+                title: Text(s.tr('Küchennotizen', 'Chef Notes')),
                 child: UnaTextareaFormField(
                   id: 'notes',
                   initialValue: _notes,
-                  placeholder: const Text(
-                    'Storage tips, substitutions, or pairing ideas…',
+                  placeholder: Text(
+                    s.tr(
+                      'Tipps zur Aufbewahrung, Alternativen oder Beilagen…',
+                      'Storage tips, substitutions, or pairing ideas…',
+                    ),
                   ),
                 ),
               ),

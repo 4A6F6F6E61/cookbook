@@ -1,3 +1,4 @@
+import '../../app/l10n/app_strings.dart';
 import 'recipe_ingredient.dart';
 
 class ShoppingItem {
@@ -23,10 +24,13 @@ class ShoppingItem {
   final String category;
   final bool isChecked;
 
-  String get formattedQuantity {
+  String formatQuantity([AppStrings? strings]) {
     if (quantity == null) return '';
     final formatted = RecipeIngredient.formatAmount(quantity!);
-    return unit.trim().isEmpty ? formatted : '$formatted ${unit.trim()}';
+    final rawUnit = unit.trim();
+    if (rawUnit.isEmpty) return formatted;
+    final displayUnit = strings != null ? strings.unitLabel(rawUnit) : rawUnit;
+    return '$formatted $displayUnit';
   }
 
   factory ShoppingItem.fromJson(Map<String, dynamic> json) {

@@ -3,6 +3,7 @@ class Ingredient {
     required this.id,
     this.userId,
     required this.name,
+    this.nameDe,
     required this.category,
     required this.defaultUnit,
     required this.gramsPerUnit,
@@ -19,6 +20,7 @@ class Ingredient {
   final String id;
   final String? userId;
   final String name;
+  final String? nameDe;
   final String category;
   final String defaultUnit;
   final double gramsPerUnit;
@@ -34,6 +36,25 @@ class Ingredient {
   bool get isGlobal => userId == null;
   bool get hasNutrition => caloriesPer100g != null;
   String get normalizedName => name.trim().toLowerCase();
+  String get normalizedNameDe =>
+      (nameDe != null && nameDe!.trim().isNotEmpty ? nameDe! : name)
+          .trim()
+          .toLowerCase();
+
+  String localizedName({required bool isGerman}) {
+    if (isGerman && nameDe != null && nameDe!.trim().isNotEmpty) {
+      return nameDe!.trim();
+    }
+    return name;
+  }
+
+  bool matchesQuery(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return name.toLowerCase().contains(q) ||
+        (nameDe?.toLowerCase().contains(q) ?? false) ||
+        category.toLowerCase().contains(q);
+  }
 
   String get sourceLabel => switch (nutritionSource) {
         'usda_seed' => 'USDA',
@@ -47,6 +68,7 @@ class Ingredient {
       id: json['id'] as String,
       userId: json['user_id'] as String?,
       name: json['name'] as String,
+      nameDe: json['name_de'] as String?,
       category: (json['category'] as String?) ?? 'Other',
       defaultUnit: (json['default_unit'] as String?) ?? 'g',
       gramsPerUnit: (json['grams_per_unit'] as num?)?.toDouble() ?? 100.0,
@@ -69,6 +91,7 @@ class Ingredient {
     return {
       'user_id': ownerId,
       'name': name.trim(),
+      'name_de': nameDe?.trim().isEmpty == true ? null : nameDe?.trim(),
       'category': category,
       'default_unit': defaultUnit,
       'grams_per_unit': gramsPerUnit,
@@ -85,6 +108,7 @@ class Ingredient {
     String? id,
     String? userId,
     String? name,
+    String? nameDe,
     String? category,
     String? defaultUnit,
     double? gramsPerUnit,
@@ -101,6 +125,7 @@ class Ingredient {
       id: id ?? this.id,
       userId: userId ?? this.userId,
       name: name ?? this.name,
+      nameDe: nameDe ?? this.nameDe,
       category: category ?? this.category,
       defaultUnit: defaultUnit ?? this.defaultUnit,
       gramsPerUnit: gramsPerUnit ?? this.gramsPerUnit,

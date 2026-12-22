@@ -50,7 +50,6 @@ class NutritionSummary {
 }
 
 abstract final class NutritionCalculator {
-  /// Estimates the weight in grams for a given [quantity], [unit], and [ingredient].
   static double estimateGrams({
     required double quantity,
     required String unit,
@@ -65,6 +64,7 @@ abstract final class NutritionCalculator {
       case 'gr':
       case 'gram':
       case 'grams':
+      case 'gramm':
         return quantity;
       case 'kg':
         return quantity * 1000.0;
@@ -78,26 +78,36 @@ abstract final class NutritionCalculator {
       case 'l':
         return quantity * 1000.0;
       case 'tbsp':
+      case 'el':
         return defaultUnit == 'tbsp' ? quantity * gramsPerUnit : quantity * 15.0;
       case 'tsp':
+      case 'tl':
         return defaultUnit == 'tsp' ? quantity * gramsPerUnit : quantity * 5.0;
       case 'cup':
+      case 'tasse':
         if (defaultUnit == 'cup') return quantity * gramsPerUnit;
         if (defaultUnit == 'ml') return quantity * 240.0;
         return quantity * 180.0;
       case 'pinch':
+      case 'prise':
         return quantity * 0.5;
       case 'clove':
+      case 'zehe':
         return defaultUnit == 'clove' ? quantity * gramsPerUnit : quantity * 5.0;
       case 'slice':
+      case 'scheibe':
         return defaultUnit == 'slice' ? quantity * gramsPerUnit : quantity * 35.0;
       case 'bunch':
+      case 'bund':
         return quantity * 40.0;
       case 'can':
+      case 'dose':
         return quantity * 400.0;
       case 'pcs':
       case 'pc':
       case 'piece':
+      case 'stk':
+      case 'stk.':
       case '':
         return quantity * gramsPerUnit;
       default:
@@ -105,7 +115,17 @@ abstract final class NutritionCalculator {
     }
   }
 
-  /// Resolves an [Ingredient] either from the attached reference or [catalogById] / name match.
+  static Map<String, Ingredient> buildNameLookup(List<Ingredient> catalog) {
+    final map = <String, Ingredient>{};
+    for (final item in catalog) {
+      map[item.normalizedName] = item;
+      if (item.nameDe != null && item.nameDe!.trim().isNotEmpty) {
+        map[item.normalizedNameDe] = item;
+      }
+    }
+    return map;
+  }
+
   static Ingredient? resolveIngredient(
     RecipeIngredient item,
     Map<String, Ingredient> catalogById,
@@ -123,7 +143,6 @@ abstract final class NutritionCalculator {
     return null;
   }
 
-  /// Calculates nutrition contribution for a single [RecipeIngredient].
   static NutritionSummary? forItem(
     RecipeIngredient item, {
     required Map<String, Ingredient> catalogById,
@@ -154,14 +173,13 @@ abstract final class NutritionCalculator {
     );
   }
 
-  /// Calculates TOTAL nutrition for a list of [RecipeIngredient]s.
   static NutritionSummary forIngredients(
     List<RecipeIngredient> items, {
     required List<Ingredient> catalog,
     double scale = 1.0,
   }) {
     final byId = {for (final i in catalog) i.id: i};
-    final byName = {for (final i in catalog) i.normalizedName: i};
+    final byName = buildNameLookup(catalog);
 
     double calories = 0;
     double protein = 0;
@@ -198,7 +216,6 @@ abstract final class NutritionCalculator {
     );
   }
 
-  /// Calculates PER-SERVING nutrition for a [Recipe].
   static NutritionSummary perServing(
     Recipe recipe, {
     required List<Ingredient> catalog,

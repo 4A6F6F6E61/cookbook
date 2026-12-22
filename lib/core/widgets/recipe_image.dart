@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import '../../app/l10n/app_strings.dart';
+
 class RecipeCoverImage extends StatelessWidget {
   const RecipeCoverImage({
     required this.imageUrl,
@@ -21,6 +23,7 @@ class RecipeCoverImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
     final hasUrl = imageUrl != null && imageUrl!.trim().isNotEmpty;
 
     Widget content;
@@ -57,7 +60,7 @@ class RecipeCoverImage extends StatelessWidget {
                 color: scheme.tint,
               ),
               Text(
-                'No photo yet',
+                s.noPhotoYet,
                 style: theme.textTheme.caption,
               ),
             ],

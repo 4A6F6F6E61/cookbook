@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import '../../../app/l10n/app_strings.dart';
 import '../../../core/constants/cookbook_constants.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../../data/models/recipe.dart';
@@ -10,14 +11,19 @@ import 'recipe_editor_screen.dart';
 import 'widgets/recipe_card.dart';
 
 enum _RecipeSort {
-  recent('Recently updated'),
-  fastest('Quickest first'),
-  caloriesLow('Lowest calories'),
-  highestRated('Highest rated'),
-  alphabetical('A to Z');
+  recent,
+  fastest,
+  caloriesLow,
+  highestRated,
+  alphabetical;
 
-  const _RecipeSort(this.label);
-  final String label;
+  String label(AppStrings s) => switch (this) {
+        _RecipeSort.recent => s.tr('Zuletzt aktualisiert', 'Recently updated'),
+        _RecipeSort.fastest => s.tr('Am schnellsten', 'Quickest first'),
+        _RecipeSort.caloriesLow => s.tr('Wenigste Kalorien', 'Lowest calories'),
+        _RecipeSort.highestRated => s.tr('Bestbewertet', 'Highest rated'),
+        _RecipeSort.alphabetical => s.tr('A bis Z', 'A to Z'),
+      };
 }
 
 class RecipesScreen extends StatefulWidget {
@@ -52,7 +58,9 @@ class _RecipesScreenState extends State<RecipesScreen> {
       if (recipe.description.toLowerCase().contains(q)) return true;
       if (recipe.cuisine.toLowerCase().contains(q)) return true;
       if (recipe.tags.any((t) => t.toLowerCase().contains(q))) return true;
-      if (recipe.ingredients.any((i) => i.name.toLowerCase().contains(q))) {
+      if (recipe.ingredients.any((i) =>
+          i.name.toLowerCase().contains(q) ||
+          (i.ingredient?.matchesQuery(q) ?? false))) {
         return true;
       }
       return false;
@@ -86,16 +94,20 @@ class _RecipesScreenState extends State<RecipesScreen> {
   }
 
   Future<void> _importStarters() async {
+    final s = AppStrings.of(context);
     setState(() => _importingStarters = true);
     try {
-      await widget.store.importStarterRecipes();
+      await widget.store.importStarterRecipes(isGerman: s.isDe);
       if (!mounted) return;
       UnaToaster.of(context).show(
-        const UnaToast(
+        UnaToast(
           variant: UnaToastVariant.success,
-          title: Text('Starter recipes added'),
+          title: Text(s.tr('Starter-Rezepte geladen', 'Starter recipes added')),
           description: Text(
-            '3 curated recipes with live nutrition are ready to cook.',
+            s.tr(
+              '3 kuratierte Rezepte mit Live-Nährwerten sind bereit zum Kochen.',
+              '3 curated recipes with live nutrition are ready to cook.',
+            ),
           ),
         ),
       );
@@ -104,7 +116,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.destructive,
-          title: const Text('Could not add starter recipes'),
+          title: Text(
+            s.tr(
+              'Starter-Rezepte konnten nicht geladen werden',
+              'Could not add starter recipes',
+            ),
+          ),
           description: Text(e.toString()),
         ),
       );
@@ -114,21 +131,27 @@ class _RecipesScreenState extends State<RecipesScreen> {
   }
 
   Future<void> _confirmDelete(Recipe recipe) async {
+    final s = AppStrings.of(context);
     final confirmed = await showUnaDialog<bool>(
       context: context,
       builder: (context) => UnaDialog.alert(
-        title: Text('Delete "${recipe.title}"?'),
-        description: const Text(
-          'This removes the recipe, its ingredients, steps, and uploaded cover photo.',
+        title: Text(
+          s.tr('„${recipe.title}“ löschen?', 'Delete "${recipe.title}"?'),
+        ),
+        description: Text(
+          s.tr(
+            'Dadurch werden das Rezept, seine Zutaten, Schritte und das Titelbild entfernt.',
+            'This removes the recipe, its ingredients, steps, and uploaded cover photo.',
+          ),
         ),
         actions: [
           UnaButton.outline(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           UnaButton.destructive(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(s.delete),
           ),
         ],
       ),
@@ -137,11 +160,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
     await widget.store.deleteRecipe(recipe);
     if (!mounted) return;
     UnaToaster.of(context).show(
-      UnaToast(title: Text('Deleted "${recipe.title}"')),
+      UnaToast(
+        title: Text(
+          s.tr('„${recipe.title}“ gelöscht', 'Deleted "${recipe.title}"'),
+        ),
+      ),
     );
   }
 
   Future<void> _openAddToMealPlanSheet(Recipe recipe) async {
+    final s = AppStrings.of(context);
     DateTime selectedDate = DateTime.now();
     String mealType = 'dinner';
     int servings = recipe.servings;
@@ -150,12 +178,17 @@ class _RecipesScreenState extends State<RecipesScreen> {
       context: context,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => UnaSheet(
-          title: Text('Plan "${recipe.title}"'),
-          description: const Text('Pick a day, meal slot, and servings.'),
+          title: Text(s.tr('„${recipe.title}“ planen', 'Plan "${recipe.title}"')),
+          description: Text(
+            s.tr(
+              'Wähle Tag, Mahlzeit und Portionen.',
+              'Pick a day, meal slot, and servings.',
+            ),
+          ),
           actions: [
             UnaButton.outline(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(s.cancel),
             ),
             UnaButton(
               onPressed: () async {
@@ -170,14 +203,19 @@ class _RecipesScreenState extends State<RecipesScreen> {
                 UnaToaster.of(this.context).show(
                   UnaToast(
                     variant: UnaToastVariant.success,
-                    title: Text('Added to ${CookbookConstants.mealTypeLabel(mealType)}'),
+                    title: Text(
+                      s.tr(
+                        'Für ${s.mealTypeLabel(mealType)} eingeplant',
+                        'Added to ${s.mealTypeLabel(mealType)}',
+                      ),
+                    ),
                     description: Text(
-                      '${recipe.title} · ${DateFormat.MMMd().format(selectedDate)}',
+                      '${recipe.title} · ${s.formatMonthDay(selectedDate)}',
                     ),
                   ),
                 );
               },
-              child: const Text('Add to Meal Plan'),
+              child: Text(s.tr('Zum Wochenplan', 'Add to Meal Plan')),
             ),
           ],
           child: UnaColumn(
@@ -198,19 +236,19 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   for (final type in CookbookConstants.mealTypes)
                     UnaSegment(
                       value: type,
-                      label: Text(CookbookConstants.mealTypeLabel(type)),
+                      label: Text(s.mealTypeLabel(type)),
                     ),
                 ],
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Servings', style: UnaTheme.of(context).textTheme.p),
+                  Text(s.servings, style: UnaTheme.of(context).textTheme.p),
                   UnaNumberField.stepper(
                     value: servings,
                     min: 1,
                     max: 20,
-                    semanticLabel: 'Servings',
+                    semanticLabel: s.servings,
                     onChanged: (v) =>
                         setSheetState(() => servings = v?.toInt() ?? 1),
                   ),
@@ -224,13 +262,24 @@ class _RecipesScreenState extends State<RecipesScreen> {
   }
 
   Future<void> _addToShoppingList(Recipe recipe) async {
-    final added = await widget.store.addRecipeToShoppingList(recipe);
+    final s = AppStrings.of(context);
+    final added = await widget.store.addRecipeToShoppingList(
+      recipe,
+      isGerman: s.isDe,
+    );
     if (!mounted) return;
     UnaToaster.of(context).show(
       UnaToast(
         variant: UnaToastVariant.success,
-        title: const Text('Added to shopping list'),
-        description: Text('$added ingredients from "${recipe.title}"'),
+        title: Text(
+          s.tr('Auf die Einkaufsliste gesetzt', 'Added to shopping list'),
+        ),
+        description: Text(
+          s.tr(
+            '$added Zutaten aus „${recipe.title}“',
+            '$added ingredients from "${recipe.title}"',
+          ),
+        ),
       ),
     );
   }
@@ -261,6 +310,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
+    final s = AppStrings.of(context);
     final isMobile = theme.formFactor == FormFactor.mobile;
 
     return ListenableBuilder(
@@ -281,21 +331,26 @@ class _RecipesScreenState extends State<RecipesScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 PageHeader(
-                  title: 'Recipes',
+                  title: s.navRecipes,
                   subtitle: allRecipes.isEmpty
-                      ? 'Organize your kitchen with live nutrition & smart scaling.'
-                      : '${allRecipes.length} recipes · ${widget.store.favoriteRecipesCount} favorites',
+                      ? s.tr(
+                          'Organisiere deine Küche mit Live-Nährwerten und smartem Skalieren.',
+                          'Organize your kitchen with live nutrition & smart scaling.',
+                        )
+                      : s.tr(
+                          '${allRecipes.length} Rezepte · ${widget.store.favoriteRecipesCount} Favoriten',
+                          '${allRecipes.length} recipes · ${widget.store.favoriteRecipesCount} favorites',
+                        ),
                   actions: [
                     if (!isMobile)
                       UnaButton(
                         leading: const PhosphorIcon(PhosphorIconsRegular.plus),
                         onPressed: widget.onCreateRecipe,
-                        child: const Text('New Recipe'),
+                        child: Text(s.newRecipe),
                       ),
                   ],
                 ),
 
-                // Summary Strip
                 if (allRecipes.isNotEmpty)
                   _StatsStrip(
                     totalRecipes: allRecipes.length,
@@ -309,14 +364,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         setState(() => _favoritesOnly = !_favoritesOnly),
                   ),
 
-                // Search & Sort row
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final narrow = constraints.maxWidth < 600;
                     final searchField = UnaSearchField(
                       initialValue: _query,
-                      placeholder: const Text(
-                        'Search by title, ingredient, cuisine, or tag…',
+                      placeholder: Text(
+                        s.tr(
+                          'Nach Titel, Zutat, Küche oder Tag suchen…',
+                          'Search by title, ingredient, cuisine, or tag…',
+                        ),
                       ),
                       onChanged: (value) => setState(() => _query = value),
                     );
@@ -325,7 +382,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         UnaChip(
-                          label: const Text('Favorites'),
+                          label: Text(s.tr('Favoriten', 'Favorites')),
                           leading: PhosphorIcon(
                             _favoritesOnly
                                 ? PhosphorIconsFill.heart
@@ -345,10 +402,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
                               PhosphorIconsRegular.caretDown,
                             ),
                             onPressed: controller.toggle,
-                            child: Text(_sort.label),
+                            child: Text(_sort.label(s)),
                           ),
                           items: [
-                            const UnaMenuLabel(child: Text('Sort recipes')),
+                            UnaMenuLabel(
+                              child: Text(
+                                s.tr('Rezepte sortieren', 'Sort recipes'),
+                              ),
+                            ),
                             UnaMenuRadioGroup<_RecipeSort>(
                               value: _sort,
                               onChanged: (v) => setState(() => _sort = v),
@@ -356,7 +417,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                 for (final option in _RecipeSort.values)
                                   UnaMenuRadioItem(
                                     value: option,
-                                    child: Text(option.label),
+                                    child: Text(option.label(s)),
                                   ),
                               ],
                             ),
@@ -383,9 +444,11 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   },
                 ),
 
-                // Category filter chips
                 UnaChipGroup<String>(
-                  semanticLabel: 'Recipe category filter',
+                  semanticLabel: s.tr(
+                    'Rezeptkategorie filtern',
+                    'Recipe category filter',
+                  ),
                   value: _category,
                   onChanged: (value) =>
                       setState(() => _category = value ?? 'All'),
@@ -393,11 +456,13 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   wrap: false,
                   items: [
                     for (final cat in categories)
-                      UnaChipGroupItem(value: cat, label: Text(cat)),
+                      UnaChipGroupItem(
+                        value: cat,
+                        label: Text(s.recipeCategory(cat)),
+                      ),
                   ],
                 ),
 
-                // Content states
                 if (widget.store.isLoading && !widget.store.hasLoaded)
                   const UnaColumn(
                     gap: GapSize.lg,
@@ -414,12 +479,17 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       icon: const PhosphorIcon(
                         PhosphorIconsRegular.warningCircle,
                       ),
-                      title: const Text('Could not load your cookbook'),
+                      title: Text(
+                        s.tr(
+                          'Kochbuch konnte nicht geladen werden',
+                          'Could not load your cookbook',
+                        ),
+                      ),
                       description: Text(widget.store.error!),
                       actions: [
                         UnaButton.outline(
                           onPressed: () => widget.store.loadAll(),
-                          child: const Text('Try again'),
+                          child: Text(s.tryAgain),
                         ),
                       ],
                     ),
@@ -430,16 +500,26 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       icon: const PhosphorDuotoneIcon(
                         PhosphorIconsDuotone.cookingPot,
                       ),
-                      title: const Text('Your cookbook is ready'),
-                      description: const Text(
-                        'Create your first recipe with photos and automatic macro calculation, or load 3 curated starter recipes to explore immediately.',
+                      title: Text(
+                        s.tr(
+                          'Dein Kochbuch ist bereit',
+                          'Your cookbook is ready',
+                        ),
+                      ),
+                      description: Text(
+                        s.tr(
+                          'Erstelle dein erstes Rezept mit Fotos und automatischer Nährwertberechnung oder lade 3 kuratierte Starter-Rezepte.',
+                          'Create your first recipe with photos and automatic macro calculation, or load 3 curated starter recipes to explore immediately.',
+                        ),
                       ),
                       actions: [
                         UnaButton(
                           leading:
                               const PhosphorIcon(PhosphorIconsRegular.plus),
                           onPressed: widget.onCreateRecipe,
-                          child: const Text('Create Recipe'),
+                          child: Text(
+                            s.tr('Rezept erstellen', 'Create Recipe'),
+                          ),
                         ),
                         UnaButton.outline(
                           loading: _importingStarters,
@@ -447,7 +527,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
                               const PhosphorIcon(PhosphorIconsRegular.sparkle),
                           onPressed:
                               _importingStarters ? null : _importStarters,
-                          child: const Text('Load Starter Recipes'),
+                          child: Text(
+                            s.tr(
+                              'Starter-Rezepte laden',
+                              'Load Starter Recipes',
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -458,9 +543,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       icon: const PhosphorIcon(
                         PhosphorIconsRegular.magnifyingGlass,
                       ),
-                      title: const Text('No recipes match'),
-                      description: const Text(
-                        'Try a different search term or clear your active filters.',
+                      title: Text(
+                        s.tr('Keine passenden Rezepte', 'No recipes match'),
+                      ),
+                      description: Text(
+                        s.tr(
+                          'Versuche einen anderen Suchbegriff oder setze die Filter zurück.',
+                          'Try a different search term or clear your active filters.',
+                        ),
                       ),
                       actions: [
                         UnaButton.outline(
@@ -469,7 +559,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             _category = 'All';
                             _favoritesOnly = false;
                           }),
-                          child: const Text('Reset filters'),
+                          child: Text(s.resetFilters),
                         ),
                       ],
                     ),
@@ -538,27 +628,28 @@ class _StatsStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final tiles = [
       UnaStatTile(
         icon: const PhosphorIcon(PhosphorIconsRegular.bookOpenText),
         value: Text('$totalRecipes'),
-        label: const Text('Recipes'),
+        label: Text(s.navRecipes),
       ),
       UnaStatTile(
         icon: const PhosphorIcon(PhosphorIconsRegular.heart),
         value: Text('$favoritesCount'),
-        label: const Text('Favorites'),
+        label: Text(s.tr('Favoriten', 'Favorites')),
         onTap: onTapFavorites,
       ),
       UnaStatTile(
         icon: const PhosphorIcon(PhosphorIconsRegular.fire),
         value: Text('$cookedCount'),
-        label: const Text('Times cooked'),
+        label: Text(s.tr('Mal gekocht', 'Times cooked')),
       ),
       UnaStatTile(
         icon: const PhosphorIcon(PhosphorIconsRegular.carrot),
         value: Text('$catalogCount'),
-        label: const Text('Ingredients'),
+        label: Text(s.navIngredients),
       ),
     ];
 

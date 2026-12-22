@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import '../../../app/l10n/app_strings.dart';
 import '../../../core/constants/cookbook_constants.dart';
 import '../../../core/nutrition/nutrition_calculator.dart';
 import '../../../core/widgets/nutrition_summary_card.dart';
@@ -31,9 +32,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   bool _estimating = false;
 
   Future<void> _estimateMissing(Recipe recipe) async {
+    final s = AppStrings.of(context);
     setState(() => _estimating = true);
     try {
-      final updated = await widget.store.estimateMissingForRecipe(recipe);
+      final updated = await widget.store.estimateMissingForRecipe(
+        recipe,
+        language: s.languageCode,
+      );
       if (!mounted) return;
       UnaToaster.of(context).show(
         UnaToast(
@@ -42,11 +47,20 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               : UnaToastVariant.neutral,
           title: Text(
             updated > 0
-                ? 'Estimated nutrition for $updated ingredient${updated == 1 ? '' : 's'}'
-                : 'No additional nutrition matches found',
+                ? s.tr(
+                    'Nährwerte für $updated Zutat${updated == 1 ? '' : 'en'} geschätzt',
+                    'Estimated nutrition for $updated ingredient${updated == 1 ? '' : 's'}',
+                  )
+                : s.tr(
+                    'Keine weiteren Nährwert-Treffer gefunden',
+                    'No additional nutrition matches found',
+                  ),
           ),
-          description: const Text(
-            'Matched items are saved to your ingredient catalog for instant reuse.',
+          description: Text(
+            s.tr(
+              'Ergebnisse werden direkt im Zutatenkatalog gespeichert.',
+              'Matched items are saved to your ingredient catalog for instant reuse.',
+            ),
           ),
         ),
       );
@@ -55,7 +69,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.destructive,
-          title: const Text('Estimation failed'),
+          title: Text(s.tr('Schätzung fehlgeschlagen', 'Estimation failed')),
           description: Text(e.toString()),
         ),
       );
@@ -65,21 +79,31 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   Future<void> _addToShoppingList(Recipe recipe, int servings) async {
+    final s = AppStrings.of(context);
     final added = await widget.store.addRecipeToShoppingList(
       recipe,
       targetServings: servings,
+      isGerman: s.isDe,
     );
     if (!mounted) return;
     UnaToaster.of(context).show(
       UnaToast(
         variant: UnaToastVariant.success,
-        title: const Text('Added to shopping list'),
-        description: Text('$added ingredients scaled for $servings servings.'),
+        title: Text(
+          s.tr('Auf die Einkaufsliste gesetzt', 'Added to shopping list'),
+        ),
+        description: Text(
+          s.tr(
+            '$added Zutaten für $servings Portionen skaliert.',
+            '$added ingredients scaled for $servings servings.',
+          ),
+        ),
       ),
     );
   }
 
   Future<void> _openMealPlanSheet(Recipe recipe, int initialServings) async {
+    final s = AppStrings.of(context);
     DateTime date = DateTime.now();
     String mealType = 'dinner';
     int servings = initialServings;
@@ -88,12 +112,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       context: context,
       builder: (sheetCtx) => StatefulBuilder(
         builder: (context, setSheetState) => UnaSheet(
-          title: const Text('Schedule meal'),
+          title: Text(s.tr('Mahlzeit einplanen', 'Schedule meal')),
           description: Text(recipe.title),
           actions: [
             UnaButton.outline(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(s.cancel),
             ),
             UnaButton(
               onPressed: () async {
@@ -108,14 +132,16 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 UnaToaster.of(this.context).show(
                   UnaToast(
                     variant: UnaToastVariant.success,
-                    title: const Text('Added to Meal Plan'),
+                    title: Text(
+                      s.tr('Zum Wochenplan hinzugefügt', 'Added to Meal Plan'),
+                    ),
                     description: Text(
-                      '${CookbookConstants.mealTypeLabel(mealType)} · ${DateFormat.MMMd().format(date)}',
+                      '${s.mealTypeLabel(mealType)} · ${s.formatMonthDay(date)}',
                     ),
                   ),
                 );
               },
-              child: const Text('Add'),
+              child: Text(s.add),
             ),
           ],
           child: UnaColumn(
@@ -136,19 +162,19 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                   for (final type in CookbookConstants.mealTypes)
                     UnaSegment(
                       value: type,
-                      label: Text(CookbookConstants.mealTypeLabel(type)),
+                      label: Text(s.mealTypeLabel(type)),
                     ),
                 ],
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Servings', style: UnaTheme.of(context).textTheme.p),
+                  Text(s.servings, style: UnaTheme.of(context).textTheme.p),
                   UnaNumberField.stepper(
                     value: servings,
                     min: 1,
                     max: 24,
-                    semanticLabel: 'Servings',
+                    semanticLabel: s.servings,
                     onChanged: (v) =>
                         setSheetState(() => servings = v?.toInt() ?? 1),
                   ),
@@ -162,19 +188,27 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   Future<void> _confirmDelete(Recipe recipe) async {
+    final s = AppStrings.of(context);
     final confirmed = await showUnaDialog<bool>(
       context: context,
       builder: (context) => UnaDialog.alert(
-        title: Text('Delete "${recipe.title}"?'),
-        description: const Text('This action cannot be undone.'),
+        title: Text(
+          s.tr('„${recipe.title}“ löschen?', 'Delete "${recipe.title}"?'),
+        ),
+        description: Text(
+          s.tr(
+            'Diese Aktion kann nicht rückgängig gemacht werden.',
+            'This action cannot be undone.',
+          ),
+        ),
         actions: [
           UnaButton.outline(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           UnaButton.destructive(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(s.delete),
           ),
         ],
       ),
@@ -189,6 +223,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
 
     return ListenableBuilder(
       listenable: widget.store,
@@ -196,15 +231,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         final recipe = widget.store.recipeById(widget.recipeId);
         if (recipe == null) {
           return UnaScaffold(
-            appBar: const UnaAppBar(title: Text('Recipe')),
+            appBar: UnaAppBar(title: Text(s.tr('Rezept', 'Recipe'))),
             body: UnaPageContainer(
               child: UnaEmpty(
                 icon: const PhosphorIcon(PhosphorIconsRegular.bookOpen),
-                title: const Text('Recipe not found'),
+                title: Text(s.tr('Rezept nicht gefunden', 'Recipe not found')),
                 actions: [
                   UnaButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Go back'),
+                    child: Text(s.back),
                   ),
                 ],
               ),
@@ -218,16 +253,14 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         final hasPhoto =
             recipe.imageUrl != null && recipe.imageUrl!.trim().isNotEmpty;
 
-        // Group ingredients by section while preserving order
         final grouped = <String, List<RecipeIngredient>>{};
         for (final item in recipe.ingredients) {
           grouped.putIfAbsent(item.section, () => []).add(item);
         }
 
         final byId = {for (final i in widget.store.ingredients) i.id: i};
-        final byName = {
-          for (final i in widget.store.ingredients) i.normalizedName: i,
-        };
+        final byName =
+            NutritionCalculator.buildNameLookup(widget.store.ingredients);
 
         return UnaScaffold(
           footer: SafeArea(
@@ -258,9 +291,14 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                   UnaToaster.of(this.context).show(
                                     UnaToast(
                                       variant: UnaToastVariant.success,
-                                      title: const Text('Nice cooking!'),
+                                      title: Text(
+                                        s.tr('Guten Appetit!', 'Nice cooking!'),
+                                      ),
                                       description: Text(
-                                        'Logged "${recipe.title}" (${recipe.timesCooked + 1}x cooked).',
+                                        s.tr(
+                                          '„${recipe.title}“ protokolliert (${recipe.timesCooked + 1}× gekocht).',
+                                          'Logged "${recipe.title}" (${recipe.timesCooked + 1}x cooked).',
+                                        ),
                                       ),
                                     ),
                                   );
@@ -268,7 +306,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                               ),
                             ),
                           ),
-                          child: const Text('Start Cooking'),
+                          child: Text(s.tr('Kochen starten', 'Start Cooking')),
                         ),
                       ),
                       UnaButton.outline(
@@ -276,14 +314,14 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                           PhosphorIconsRegular.shoppingCartSimple,
                         ),
                         onPressed: () => _addToShoppingList(recipe, servings),
-                        child: const Text('Shop'),
+                        child: Text(s.tr('Einkaufen', 'Shop')),
                       ),
                       UnaButton.outline(
                         leading: const PhosphorIcon(
                           PhosphorIconsRegular.calendarPlus,
                         ),
                         onPressed: () => _openMealPlanSheet(recipe, servings),
-                        child: const Text('Plan'),
+                        child: Text(s.tr('Planen', 'Plan')),
                       ),
                     ],
                   ),
@@ -297,9 +335,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 title: Text(recipe.title),
                 subtitle: Text(
                   [
-                    recipe.category,
+                    s.recipeCategory(recipe.category),
                     if (recipe.cuisine.isNotEmpty) recipe.cuisine,
-                    '${recipe.totalTimeMinutes} min',
+                    '${recipe.totalTimeMinutes} ${s.minShort}',
                   ].join(' · '),
                   style: hasPhoto
                       ? theme.textTheme.p.copyWith(
@@ -345,8 +383,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                         color: recipe.isFavorite ? scheme.destructive : null,
                       ),
                       semanticLabel: recipe.isFavorite
-                          ? 'Remove favorite'
-                          : 'Favorite',
+                          ? s.tr('Favorit entfernen', 'Remove favorite')
+                          : s.tr('Als Favorit markieren', 'Favorite'),
                       onPressed: () => widget.store.toggleFavorite(recipe),
                     ),
                   ),
@@ -355,7 +393,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       icon: const PhosphorIcon(
                         PhosphorIconsRegular.pencilSimple,
                       ),
-                      semanticLabel: 'Edit recipe',
+                      semanticLabel:
+                          s.tr('Rezept bearbeiten', 'Edit recipe'),
                       onPressed: () => Navigator.of(context).push(
                         UnaPageRoute<void>(
                           fullscreenDialog: true,
@@ -373,7 +412,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                         icon: const PhosphorIcon(
                           PhosphorIconsRegular.dotsThree,
                         ),
-                        semanticLabel: 'More actions',
+                        semanticLabel:
+                            s.tr('Weitere Aktionen', 'More actions'),
                         onPressed: controller.toggle,
                       ),
                       items: [
@@ -385,20 +425,29 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                             await widget.store.markCooked(recipe);
                             if (!mounted) return;
                             UnaToaster.of(this.context).show(
-                              const UnaToast(
+                              UnaToast(
                                 variant: UnaToastVariant.success,
-                                title: Text('Marked as cooked'),
+                                title: Text(
+                                  s.tr('Als gekocht markiert', 'Marked as cooked'),
+                                ),
                               ),
                             );
                           },
-                          child: const Text('Mark as cooked'),
+                          child: Text(
+                            s.tr('Als gekocht markieren', 'Mark as cooked'),
+                          ),
                         ),
                         UnaMenuItem(
                           leading: const PhosphorIcon(
                             PhosphorIconsRegular.calendarPlus,
                           ),
                           onPressed: () => _openMealPlanSheet(recipe, servings),
-                          child: const Text('Add to meal plan'),
+                          child: Text(
+                            s.tr(
+                              'Zum Wochenplan hinzufügen',
+                              'Add to meal plan',
+                            ),
+                          ),
                         ),
                         const UnaMenuDivider(),
                         UnaMenuItem(
@@ -407,7 +456,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                           ),
                           destructive: true,
                           onPressed: () => _confirmDelete(recipe),
-                          child: const Text('Delete recipe'),
+                          child: Text(s.tr('Rezept löschen', 'Delete recipe')),
                         ),
                       ],
                     ),
@@ -425,18 +474,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       if (recipe.description.isNotEmpty)
                         Text(recipe.description, style: theme.textTheme.p),
 
-                      // Tags & Rating bar
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           UnaBadge(
-                            child: Text(
-                              CookbookConstants.difficultyLabel(
-                                recipe.difficulty,
-                              ),
-                            ),
+                            child: Text(s.difficultyLabel(recipe.difficulty)),
                           ),
                           for (final tag in recipe.tags)
                             UnaChip(
@@ -446,7 +490,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                         ],
                       ),
 
-                      // Quick metadata stats
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final tiles = [
@@ -455,28 +498,28 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                 PhosphorIconsRegular.timer,
                               ),
                               value: Text('${recipe.prepTimeMinutes}m'),
-                              label: const Text('Prep'),
+                              label: Text(s.tr('Vorbereitung', 'Prep')),
                             ),
                             UnaStatTile(
                               icon: const PhosphorIcon(
                                 PhosphorIconsRegular.flame,
                               ),
                               value: Text('${recipe.cookTimeMinutes}m'),
-                              label: const Text('Cook'),
+                              label: Text(s.tr('Kochzeit', 'Cook')),
                             ),
                             UnaStatTile(
                               icon: const PhosphorIcon(
                                 PhosphorIconsRegular.clock,
                               ),
                               value: Text('${recipe.totalTimeMinutes}m'),
-                              label: const Text('Total'),
+                              label: Text(s.tr('Gesamt', 'Total')),
                             ),
                             UnaStatTile(
                               icon: const PhosphorIcon(
                                 PhosphorIconsRegular.checkCircle,
                               ),
                               value: Text('${recipe.timesCooked}×'),
-                              label: const Text('Cooked'),
+                              label: Text(s.tr('Gekocht', 'Cooked')),
                             ),
                           ];
                           if (constraints.maxWidth < 620) {
@@ -510,17 +553,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                         },
                       ),
 
-                      // Nutrition Summary Card (live donut chart!)
                       NutritionSummaryCard(
                         nutrition: perServingNutrition,
-                        title: 'Nutrition per serving',
+                        title: s.nutritionPerServing,
                         isEstimating: _estimating,
                         onEstimateMissing: perServingNutrition.missingCount > 0
                             ? () => _estimateMissing(recipe)
                             : null,
                       ),
 
-                      // Ingredients + Steps layout (2 columns on wide desktop)
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final ingredientsColumn = UnaColumn(
@@ -535,7 +576,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                   Semantics(
                                     header: true,
                                     child: Text(
-                                      'Ingredients',
+                                      s.navIngredients,
                                       style: theme.textTheme.h3,
                                     ),
                                   ),
@@ -544,14 +585,17 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        'Servings',
+                                        s.servings,
                                         style: theme.textTheme.caption,
                                       ),
                                       UnaNumberField.stepper(
                                         value: servings,
                                         min: 1,
                                         max: 32,
-                                        semanticLabel: 'Scale servings',
+                                        semanticLabel: s.tr(
+                                          'Portionen skalieren',
+                                          'Scale servings',
+                                        ),
                                         onChanged: (v) => setState(
                                           () => _targetServings =
                                               v?.toInt() ?? recipe.servings,
@@ -562,12 +606,17 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                 ],
                               ),
                               if (recipe.ingredients.isEmpty)
-                                const UnaCard(
+                                UnaCard(
                                   child: UnaEmpty(
-                                    icon: PhosphorIcon(
+                                    icon: const PhosphorIcon(
                                       PhosphorIconsRegular.carrot,
                                     ),
-                                    title: Text('No ingredients listed'),
+                                    title: Text(
+                                      s.tr(
+                                        'Keine Zutaten eingetragen',
+                                        'No ingredients listed',
+                                      ),
+                                    ),
                                   ),
                                 )
                               else
@@ -580,6 +629,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                       for (final item in entry.value)
                                         Builder(
                                           builder: (context) {
+                                            final resolved = NutritionCalculator
+                                                .resolveIngredient(
+                                              item,
+                                              byId,
+                                              byName,
+                                            );
                                             final itemNutr =
                                                 NutritionCalculator.forItem(
                                               item,
@@ -591,10 +646,16 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                                 _checkedIds.contains(item.id);
                                             final qtyText = item.formatQuantity(
                                               scale: scale,
+                                              strings: s,
+                                            );
+                                            final displayName =
+                                                item.localizedName(
+                                              isGerman: s.isDe,
+                                              resolved: resolved,
                                             );
                                             return UnaCheckboxListTile(
                                               title: Text(
-                                                item.name,
+                                                displayName,
                                                 style: checked
                                                     ? theme.textTheme.p
                                                         .copyWith(
@@ -661,17 +722,22 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                               Semantics(
                                 header: true,
                                 child: Text(
-                                  'Instructions',
+                                  s.tr('Zubereitung', 'Instructions'),
                                   style: theme.textTheme.h3,
                                 ),
                               ),
                               if (recipe.steps.isEmpty)
-                                const UnaCard(
+                                UnaCard(
                                   child: UnaEmpty(
-                                    icon: PhosphorIcon(
+                                    icon: const PhosphorIcon(
                                       PhosphorIconsRegular.listNumbers,
                                     ),
-                                    title: Text('No steps added yet'),
+                                    title: Text(
+                                      s.tr(
+                                        'Noch keine Schritte vorhanden',
+                                        'No steps added yet',
+                                      ),
+                                    ),
                                   ),
                                 )
                               else
@@ -718,7 +784,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                                       .detectedTimerMinutes
                                                   case final mins?)
                                                 UnaBadge.secondary(
-                                                  child: Text('$mins min'),
+                                                  child: Text(
+                                                    '$mins ${s.minShort}',
+                                                  ),
                                                 ),
                                             ],
                                           ),
@@ -749,9 +817,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                         },
                       ),
 
-                      // Personal Rating & Chef Notes
                       UnaCard(
-                        title: const Text('Rating & Chef Notes'),
+                        title: Text(
+                          s.tr(
+                            'Bewertung & Küchennotizen',
+                            'Rating & Chef Notes',
+                          ),
+                        ),
                         child: UnaColumn(
                           gap: GapSize.md,
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -760,12 +832,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                             Row(
                               children: [
                                 Text(
-                                  'Your rating',
+                                  s.tr('Deine Bewertung', 'Your rating'),
                                   style: theme.textTheme.small,
                                 ),
                                 const Gap.md(),
                                 UnaRating(
-                                  semanticLabel: 'Rate recipe',
+                                  semanticLabel:
+                                      s.tr('Rezept bewerten', 'Rate recipe'),
                                   value: (recipe.rating ?? 0).toDouble(),
                                   onChanged: (value) {
                                     widget.store.setRecipeRating(

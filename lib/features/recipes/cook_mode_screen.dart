@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import '../../../app/l10n/app_strings.dart';
 import '../../../data/models/recipe.dart';
 
 class CookModeScreen extends StatefulWidget {
@@ -63,17 +64,26 @@ class _CookModeScreenState extends State<CookModeScreen> {
       }
     });
 
+    if (!mounted) return;
+    final s = AppStrings.of(context);
     for (final idx in completed) {
-      if (!mounted) continue;
       Haptics.impact(context, HapticImpact.heavy);
       UnaToaster.of(context).show(
         UnaToast(
           variant: UnaToastVariant.success,
-          title: Text('Step ${idx + 1} timer finished!'),
+          title: Text(
+            s.tr(
+              'Timer für Schritt ${idx + 1} abgelaufen!',
+              'Step ${idx + 1} timer finished!',
+            ),
+          ),
           description: Text(
             widget.recipe.steps[idx].title.isNotEmpty
                 ? widget.recipe.steps[idx].title
-                : 'Ready to move to the next step.',
+                : s.tr(
+                    'Bereit für den nächsten Schritt.',
+                    'Ready to move to the next step.',
+                  ),
           ),
         ),
       );
@@ -107,22 +117,23 @@ class _CookModeScreenState extends State<CookModeScreen> {
   }
 
   void _showIngredientsSheet() {
+    final s = AppStrings.of(context);
     final scale = widget.servings /
         (widget.recipe.servings > 0 ? widget.recipe.servings : 1);
     showUnaSheet<void>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => UnaSheet(
-          title: Text('Ingredients (${widget.servings} servings)'),
+          title: Text('${s.navIngredients} (${widget.servings} ${s.servings})'),
           detents: const [UnaSheetDetent.medium, UnaSheetDetent.large],
           child: UnaListSection(
             children: [
               for (final item in widget.recipe.ingredients)
                 UnaCheckboxListTile(
-                  title: Text(item.name),
+                  title: Text(item.localizedName(isGerman: s.isDe)),
                   subtitle: item.notes.isNotEmpty ? Text(item.notes) : null,
                   secondary: Text(
-                    item.formatQuantity(scale: scale),
+                    item.formatQuantity(scale: scale, strings: s),
                     style: UnaTheme.of(context).textTheme.small.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -161,6 +172,7 @@ class _CookModeScreenState extends State<CookModeScreen> {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
     final steps = widget.recipe.steps;
 
     if (steps.isEmpty) {
@@ -169,14 +181,19 @@ class _CookModeScreenState extends State<CookModeScreen> {
         body: UnaPageContainer(
           child: UnaEmpty(
             icon: const PhosphorIcon(PhosphorIconsRegular.listNumbers),
-            title: const Text('No steps to cook yet'),
-            description: const Text(
-              'Add cooking instructions to this recipe to use step-by-step Cook Mode.',
+            title: Text(
+              s.tr('Noch keine Kochschritte', 'No steps to cook yet'),
+            ),
+            description: Text(
+              s.tr(
+                'Füge Zubereitungsschritte hinzu, um den Schritt-für-Schritt-Kochmodus zu nutzen.',
+                'Add cooking instructions to this recipe to use step-by-step Cook Mode.',
+              ),
             ),
             actions: [
               UnaButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Back to recipe'),
+                child: Text(s.tr('Zurück zum Rezept', 'Back to recipe')),
               ),
             ],
           ),
@@ -197,7 +214,7 @@ class _CookModeScreenState extends State<CookModeScreen> {
           UnaButton(
             leading: const PhosphorIcon(PhosphorIconsRegular.listChecks),
             onPressed: _showIngredientsSheet,
-            child: const Text('Ingredients'),
+            child: Text(s.navIngredients),
           ),
         ],
       ),
@@ -219,7 +236,7 @@ class _CookModeScreenState extends State<CookModeScreen> {
                       onPressed: _stepIndex > 0
                           ? () => setState(() => _stepIndex--)
                           : null,
-                      child: const Text('Previous'),
+                      child: Text(s.tr('Zurück', 'Previous')),
                     ),
                   ),
                   Expanded(
@@ -233,7 +250,7 @@ class _CookModeScreenState extends State<CookModeScreen> {
                               Haptics.selection(context);
                               setState(() => _stepIndex++);
                             },
-                            child: const Text('Next step'),
+                            child: Text(s.tr('Nächster Schritt', 'Next step')),
                           )
                         : UnaButton(
                             expands: true,
@@ -242,7 +259,9 @@ class _CookModeScreenState extends State<CookModeScreen> {
                               PhosphorIconsRegular.checkCircle,
                             ),
                             onPressed: _finishing ? null : _finish,
-                            child: const Text('Finish & Log'),
+                            child: Text(
+                              s.tr('Abschließen & loggen', 'Finish & Log'),
+                            ),
                           ),
                   ),
                 ],
@@ -268,7 +287,10 @@ class _CookModeScreenState extends State<CookModeScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Step ${_stepIndex + 1} of ${steps.length}',
+                      s.tr(
+                        'Schritt ${_stepIndex + 1} von ${steps.length}',
+                        'Step ${_stepIndex + 1} of ${steps.length}',
+                      ),
                       style: theme.textTheme.small.copyWith(
                         color: scheme.tint,
                         fontWeight: FontWeight.w600,
@@ -277,7 +299,10 @@ class _CookModeScreenState extends State<CookModeScreen> {
                     if (_runningTimers.isNotEmpty)
                       UnaBadge(
                         child: Text(
-                          '${_runningTimers.length} timer${_runningTimers.length == 1 ? '' : 's'} active',
+                          s.tr(
+                            '${_runningTimers.length} Timer aktiv',
+                            '${_runningTimers.length} timer${_runningTimers.length == 1 ? '' : 's'} active',
+                          ),
                         ),
                       ),
                   ],
@@ -285,7 +310,6 @@ class _CookModeScreenState extends State<CookModeScreen> {
                 UnaProgressBar(value: progress),
               ],
             ),
-
             UnaCard(
               style: UnaCardTheme(
                 padding: EdgeInsets.all(theme.layoutTheme.gap(GapSize.xl)),
@@ -333,8 +357,11 @@ class _CookModeScreenState extends State<CookModeScreen> {
                               ),
                               Text(
                                 isRunning
-                                    ? 'Timer running'
-                                    : '$timerMins min timer for this step',
+                                    ? s.tr('Timer läuft', 'Timer running')
+                                    : s.tr(
+                                        '$timerMins Min. Timer für diesen Schritt',
+                                        '$timerMins min timer for this step',
+                                      ),
                                 style: theme.textTheme.caption,
                               ),
                             ],
@@ -352,13 +379,18 @@ class _CookModeScreenState extends State<CookModeScreen> {
                               ),
                               onPressed: () =>
                                   _toggleTimer(_stepIndex, timerMins),
-                              child: Text(isRunning ? 'Pause' : 'Start'),
+                              child: Text(
+                                isRunning
+                                    ? s.tr('Pause', 'Pause')
+                                    : s.tr('Start', 'Start'),
+                              ),
                             ),
                             UnaIconButton.outline(
                               icon: const PhosphorIcon(
                                 PhosphorIconsRegular.arrowCounterClockwise,
                               ),
-                              semanticLabel: 'Reset timer',
+                              semanticLabel:
+                                  s.tr('Timer zurücksetzen', 'Reset timer'),
                               onPressed: () =>
                                   _resetTimer(_stepIndex, timerMins),
                             ),
@@ -370,14 +402,15 @@ class _CookModeScreenState extends State<CookModeScreen> {
                 ],
               ),
             ),
-
-            // Quick jump step pills
             UnaColumn(
               gap: GapSize.sm,
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('All steps', style: theme.textTheme.muted),
+                Text(
+                  s.tr('Alle Schritte', 'All steps'),
+                  style: theme.textTheme.muted,
+                ),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -387,7 +420,7 @@ class _CookModeScreenState extends State<CookModeScreen> {
                         label: Text(
                           steps[i].title.isNotEmpty
                               ? '${i + 1}. ${steps[i].title}'
-                              : 'Step ${i + 1}',
+                              : s.tr('Schritt ${i + 1}', 'Step ${i + 1}'),
                         ),
                         selected: i == _stepIndex,
                         leading: _runningTimers.contains(i)

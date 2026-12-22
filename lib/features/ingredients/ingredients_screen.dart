@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import '../../../app/l10n/app_strings.dart';
 import '../../../core/constants/cookbook_constants.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../../data/models/ingredient.dart';
@@ -21,7 +22,11 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
   bool _customOnly = false;
 
   Future<void> _openIngredientSheet([Ingredient? existing]) async {
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final s = AppStrings.of(context);
+    final nameDeCtrl = TextEditingController(
+      text: existing?.nameDe ?? (s.isDe ? (existing?.name ?? '') : ''),
+    );
+    final nameEnCtrl = TextEditingController(text: existing?.name ?? '');
     String category = existing?.category ?? 'Produce';
     String defaultUnit = existing?.defaultUnit ?? 'g';
     num? gramsPerUnit = existing?.gramsPerUnit ?? 100;
@@ -40,13 +45,22 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
         builder: (context, setSheetState) {
           final theme = UnaTheme.of(context);
           final isReadOnly = existing != null && existing.isGlobal;
+          final primaryCtrl = s.isDe ? nameDeCtrl : nameEnCtrl;
+          final secondaryCtrl = s.isDe ? nameEnCtrl : nameDeCtrl;
 
           Future<void> runSmartLookup() async {
-            final query = nameCtrl.text.trim();
+            final query = primaryCtrl.text.trim().isNotEmpty
+                ? primaryCtrl.text.trim()
+                : secondaryCtrl.text.trim();
             if (query.isEmpty) {
               UnaToaster.of(this.context).show(
-                const UnaToast(
-                  title: Text('Enter an ingredient name first'),
+                UnaToast(
+                  title: Text(
+                    s.tr(
+                      'Bitte zuerst einen Zutatennamen eingeben',
+                      'Enter an ingredient name first',
+                    ),
+                  ),
                 ),
               );
               return;
@@ -56,9 +70,16 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
               final res = await widget.store.estimateAndSaveIngredient(
                 query,
                 saveToCatalog: false,
+                language: s.languageCode,
               );
               final est = res.ingredient;
               setSheetState(() {
+                if (nameEnCtrl.text.trim().isEmpty) nameEnCtrl.text = est.name;
+                if (nameDeCtrl.text.trim().isEmpty &&
+                    est.nameDe != null &&
+                    est.nameDe!.trim().isNotEmpty) {
+                  nameDeCtrl.text = est.nameDe!;
+                }
                 if (CookbookConstants.ingredientCategories
                     .contains(est.category)) {
                   category = est.category;
@@ -78,9 +99,14 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
               UnaToaster.of(this.context).show(
                 UnaToast(
                   variant: UnaToastVariant.success,
-                  title: Text('Filled macros (${est.sourceLabel})'),
+                  title: Text(
+                    s.tr(
+                      'Nährwerte ergänzt (${s.nutritionSourceLabel(est.nutritionSource)})',
+                      'Filled macros (${s.nutritionSourceLabel(est.nutritionSource)})',
+                    ),
+                  ),
                   description: Text(
-                    '${est.caloriesPer100g?.round() ?? 0} kcal · ${est.proteinPer100g?.round() ?? 0}g P per 100g',
+                    '${est.caloriesPer100g?.round() ?? 0} kcal · ${est.proteinPer100g?.round() ?? 0}g P / 100g',
                   ),
                 ),
               );
@@ -89,7 +115,7 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
               UnaToaster.of(this.context).show(
                 UnaToast(
                   variant: UnaToastVariant.destructive,
-                  title: const Text('Lookup failed'),
+                  title: Text(s.tr('Abruf fehlgeschlagen', 'Lookup failed')),
                   description: Text(e.toString()),
                 ),
               );
@@ -99,14 +125,18 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
           }
 
           Future<void> save() async {
-            final name = nameCtrl.text.trim();
-            if (name.isEmpty) return;
+            final deName = nameDeCtrl.text.trim();
+            final enName = nameEnCtrl.text.trim();
+            final canonicalName = enName.isNotEmpty ? enName : deName;
+            if (canonicalName.isEmpty) return;
+
             setSheetState(() => saving = true);
             try {
               final next = Ingredient(
                 id: existing?.id ?? '',
                 userId: existing?.userId,
-                name: name,
+                name: canonicalName,
+                nameDe: deName.isNotEmpty ? deName : canonicalName,
                 category: category,
                 defaultUnit: defaultUnit,
                 gramsPerUnit: (gramsPerUnit ?? 100).toDouble().clamp(1, 5000),
@@ -126,8 +156,8 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                   variant: UnaToastVariant.success,
                   title: Text(
                     existing == null
-                        ? 'Ingredient added'
-                        : 'Ingredient updated',
+                        ? s.tr('Zutat hinzugefügt', 'Ingredient added')
+                        : s.tr('Zutat aktualisiert', 'Ingredient updated'),
                   ),
                 ),
               );
@@ -136,7 +166,12 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
               UnaToaster.of(this.context).show(
                 UnaToast(
                   variant: UnaToastVariant.destructive,
-                  title: const Text('Could not save ingredient'),
+                  title: Text(
+                    s.tr(
+                      'Zutat konnte nicht gespeichert werden',
+                      'Could not save ingredient',
+                    ),
+                  ),
                   description: Text(e.toString()),
                 ),
               );
@@ -148,33 +183,40 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
           return UnaSheet(
             title: Text(
               isReadOnly
-                  ? existing.name
+                  ? existing.localizedName(isGerman: s.isDe)
                   : existing == null
-                      ? 'Add Ingredient'
-                      : 'Edit Ingredient',
+                      ? s.tr('Zutat hinzufügen', 'Add Ingredient')
+                      : s.tr('Zutat bearbeiten', 'Edit Ingredient'),
             ),
             description: Text(
               isReadOnly
-                  ? 'Built-in USDA reference ingredient (per 100g).'
-                  : 'Enter values per 100g or tap Smart Estimate to auto-fill.',
+                  ? s.tr(
+                      'Integrierte USDA-Referenzzutat (Werte pro 100g).',
+                      'Built-in USDA reference ingredient (per 100g).',
+                    )
+                  : s.tr(
+                      'Werte pro 100g eingeben oder per Smart Fill automatisch schätzen.',
+                      'Enter values per 100g or tap Smart Fill to auto-estimate.',
+                    ),
             ),
             detents: const [UnaSheetDetent.large],
             actions: isReadOnly
                 ? [
                     UnaButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Done'),
+                      child: Text(s.done),
                     ),
                   ]
                 : [
                     UnaButton.outline(
-                      onPressed: saving ? null : () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
+                      onPressed:
+                          saving ? null : () => Navigator.of(context).pop(),
+                      child: Text(s.cancel),
                     ),
                     UnaButton(
                       loading: saving,
                       onPressed: saving ? null : save,
-                      child: const Text('Save'),
+                      child: Text(s.save),
                     ),
                   ],
             child: UnaColumn(
@@ -187,9 +229,13 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                     children: [
                       Expanded(
                         child: UnaTextField(
-                          controller: nameCtrl,
-                          placeholder:
-                              const Text('e.g. Halloumi, Matcha powder…'),
+                          controller: primaryCtrl,
+                          placeholder: Text(
+                            s.tr(
+                              'Name (Deutsch), z. B. Halloumi, Matcha…',
+                              'Name (English), e.g. Halloumi, Matcha…',
+                            ),
+                          ),
                         ),
                       ),
                       const Gap.sm(),
@@ -198,9 +244,18 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                         leading:
                             const PhosphorIcon(PhosphorIconsRegular.sparkle),
                         onPressed: estimating ? null : runSmartLookup,
-                        child: const Text('Smart Fill'),
+                        child: Text(s.tr('Smart Fill', 'Smart Fill')),
                       ),
                     ],
+                  ),
+                  UnaTextField(
+                    controller: secondaryCtrl,
+                    placeholder: Text(
+                      s.tr(
+                        'Englischer Name (optional)',
+                        'German name (optional)',
+                      ),
+                    ),
                   ),
                   UnaRow(
                     gap: GapSize.sm,
@@ -214,10 +269,13 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                           options: [
                             for (final c
                                 in CookbookConstants.ingredientCategories)
-                              UnaSelectOption(value: c, label: c),
+                              UnaSelectOption(
+                                value: c,
+                                label: s.ingredientCategory(c),
+                              ),
                           ],
                           selectedOptionBuilder: (context, value) =>
-                              Text(value),
+                              Text(s.ingredientCategory(value)),
                         ),
                       ),
                       Expanded(
@@ -228,34 +286,41 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                           },
                           options: [
                             for (final u in CookbookConstants.commonUnits)
-                              UnaSelectOption(value: u, label: u),
+                              UnaSelectOption(value: u, label: s.unitLabel(u)),
                           ],
-                          selectedOptionBuilder: (context, value) =>
-                              Text('Unit: $value'),
+                          selectedOptionBuilder: (context, value) => Text(
+                            '${s.tr('Einheit', 'Unit')}: ${s.unitLabel(value)}',
+                          ),
                         ),
                       ),
                     ],
                   ),
                   _MacroFieldRow(
-                    label: 'Grams per 1 $defaultUnit',
+                    label: s.tr(
+                      'Gramm pro 1 ${s.unitLabel(defaultUnit)}',
+                      'Grams per 1 ${s.unitLabel(defaultUnit)}',
+                    ),
                     value: gramsPerUnit,
                     onChanged: (v) => setSheetState(() => gramsPerUnit = v),
                   ),
                   const UnaDivider(margin: EdgeInsets.zero),
-                  Text('Nutrition per 100g', style: theme.textTheme.small),
+                  Text(
+                    s.tr('Nährwerte pro 100g', 'Nutrition per 100g'),
+                    style: theme.textTheme.small,
+                  ),
                   UnaRow(
                     gap: GapSize.sm,
                     children: [
                       Expanded(
                         child: _MacroFieldRow(
-                          label: 'Calories (kcal)',
+                          label: '${s.calories} (kcal)',
                           value: calories,
                           onChanged: (v) => setSheetState(() => calories = v),
                         ),
                       ),
                       Expanded(
                         child: _MacroFieldRow(
-                          label: 'Protein (g)',
+                          label: '${s.protein} (g)',
                           value: protein,
                           onChanged: (v) => setSheetState(() => protein = v),
                         ),
@@ -267,14 +332,14 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                     children: [
                       Expanded(
                         child: _MacroFieldRow(
-                          label: 'Carbs (g)',
+                          label: '${s.carbs} (g)',
                           value: carbs,
                           onChanged: (v) => setSheetState(() => carbs = v),
                         ),
                       ),
                       Expanded(
                         child: _MacroFieldRow(
-                          label: 'Fat (g)',
+                          label: '${s.fat} (g)',
                           value: fat,
                           onChanged: (v) => setSheetState(() => fat = v),
                         ),
@@ -282,49 +347,60 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                     ],
                   ),
                   _MacroFieldRow(
-                    label: 'Fiber (g)',
+                    label: '${s.fiber} (g)',
                     value: fiber,
                     onChanged: (v) => setSheetState(() => fiber = v),
                   ),
                 ] else ...[
                   UnaListSection(
                     children: [
+                      if (existing.nameDe != null &&
+                          existing.nameDe!.isNotEmpty &&
+                          existing.nameDe != existing.name)
+                        UnaListTile(
+                          title: Text(
+                            s.tr('Englischer Name', 'German name'),
+                          ),
+                          value: Text(
+                            s.isDe ? existing.name : existing.nameDe!,
+                          ),
+                        ),
                       UnaListTile(
-                        title: const Text('Category'),
-                        value: Text(existing.category),
+                        title: Text(s.tr('Kategorie', 'Category')),
+                        value: Text(s.ingredientCategory(existing.category)),
                       ),
                       UnaListTile(
-                        title: const Text('Default unit'),
+                        title: Text(s.tr('Standardeinheit', 'Default unit')),
                         value: Text(
-                          '1 ${existing.defaultUnit} ≈ ${existing.gramsPerUnit.round()}g',
+                          '1 ${s.unitLabel(existing.defaultUnit)} ≈ ${existing.gramsPerUnit.round()}g',
                         ),
                       ),
                       UnaListTile(
-                        title: const Text('Calories'),
+                        title: Text(s.calories),
                         value: Text(
                           '${existing.caloriesPer100g?.round() ?? 0} kcal / 100g',
                         ),
                       ),
                       UnaListTile(
-                        title: const Text('Protein'),
+                        title: Text(s.protein),
                         value: Text(
                           '${existing.proteinPer100g?.toStringAsFixed(1) ?? '0'} g',
                         ),
                       ),
                       UnaListTile(
-                        title: const Text('Carbohydrates'),
+                        title: Text(s.carbs),
                         value: Text(
                           '${existing.carbsPer100g?.toStringAsFixed(1) ?? '0'} g',
                         ),
                       ),
                       UnaListTile(
-                        title: const Text('Fat'),
+                        title: Text(s.fat),
                         value: Text(
                           '${existing.fatPer100g?.toStringAsFixed(1) ?? '0'} g',
                         ),
                       ),
                       UnaListTile(
-                        title: const Text('Fiber'),
+                        title: Text(s.fiber),
                         value: Text(
                           '${existing.fiberPer100g?.toStringAsFixed(1) ?? '0'} g',
                         ),
@@ -338,13 +414,15 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
         },
       ),
     );
-    nameCtrl.dispose();
+    nameDeCtrl.dispose();
+    nameEnCtrl.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
     final categories = ['All', ...CookbookConstants.ingredientCategories];
 
     return ListenableBuilder(
@@ -355,9 +433,17 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
           if (_customOnly && i.isGlobal) return false;
           if (_category != 'All' && i.category != _category) return false;
           if (q.isEmpty) return true;
-          return i.name.toLowerCase().contains(q) ||
-              i.category.toLowerCase().contains(q);
-        }).toList();
+          return i.matchesQuery(q) ||
+              s.ingredientCategory(i.category).toLowerCase().contains(q);
+        }).toList()
+          ..sort(
+            (a, b) => a
+                .localizedName(isGerman: s.isDe)
+                .toLowerCase()
+                .compareTo(
+                  b.localizedName(isGerman: s.isDe).toLowerCase(),
+                ),
+          );
 
         final customCount =
             widget.store.ingredients.where((i) => !i.isGlobal).length;
@@ -373,78 +459,97 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 PageHeader(
-                  title: 'Ingredients',
-                  subtitle:
-                      '${widget.store.ingredients.length} foods in catalog ($customCount custom / estimated) · Powers automatic recipe macros.',
+                  title: s.navIngredients,
+                  subtitle: s.tr(
+                    '${widget.store.ingredients.length} Lebensmittel im Katalog ($customCount eigene / geschätzt) · Basis für Live-Nährwerte.',
+                    '${widget.store.ingredients.length} foods in catalog ($customCount custom / estimated) · Powers automatic recipe macros.',
+                  ),
                   actions: [
                     UnaButton(
                       leading: const PhosphorIcon(PhosphorIconsRegular.plus),
                       onPressed: () => _openIngredientSheet(),
-                      child: const Text('Add Ingredient'),
+                      child: Text(s.tr('Zutat hinzufügen', 'Add Ingredient')),
                     ),
                   ],
                 ),
-
                 UnaRow(
                   gap: GapSize.sm,
                   children: [
                     Expanded(
                       child: UnaSearchField(
                         initialValue: _query,
-                        placeholder:
-                            const Text('Search ingredients & nutrition…'),
+                        placeholder: Text(
+                          s.tr(
+                            'Zutaten & Nährwerte durchsuchen…',
+                            'Search ingredients & nutrition…',
+                          ),
+                        ),
                         onChanged: (v) => setState(() => _query = v),
                       ),
                     ),
                     UnaChip(
-                      label: const Text('My Custom'),
+                      label: Text(s.tr('Eigene', 'My Custom')),
                       selected: _customOnly,
                       onSelected: (v) => setState(() => _customOnly = v),
                     ),
                   ],
                 ),
-
                 UnaChipGroup<String>(
-                  semanticLabel: 'Ingredient category',
+                  semanticLabel:
+                      s.tr('Zutatenkategorie', 'Ingredient category'),
                   value: _category,
                   onChanged: (v) => setState(() => _category = v ?? 'All'),
                   allowDeselection: false,
                   wrap: false,
                   items: [
                     for (final c in categories)
-                      UnaChipGroupItem(value: c, label: Text(c)),
+                      UnaChipGroupItem(
+                        value: c,
+                        label: Text(s.ingredientCategory(c)),
+                      ),
                   ],
                 ),
-
                 if (filtered.isEmpty)
                   UnaCard(
                     child: UnaEmpty(
                       icon: const PhosphorIcon(PhosphorIconsRegular.carrot),
-                      title: const Text('No ingredients found'),
-                      description: const Text(
-                        'Add a custom ingredient and use Smart Fill to estimate its macros automatically.',
+                      title: Text(
+                        s.tr('Keine Zutaten gefunden', 'No ingredients found'),
+                      ),
+                      description: Text(
+                        s.tr(
+                          'Füge eine eigene Zutat hinzu und nutze Smart Fill für automatische Nährwerte.',
+                          'Add a custom ingredient and use Smart Fill to estimate its macros automatically.',
+                        ),
                       ),
                       actions: [
                         UnaButton(
                           leading:
                               const PhosphorIcon(PhosphorIconsRegular.sparkle),
                           onPressed: () => _openIngredientSheet(),
-                          child: const Text('Add & Estimate'),
+                          child: Text(
+                            s.tr('Hinzufügen & schätzen', 'Add & Estimate'),
+                          ),
                         ),
                       ],
                     ),
                   )
                 else
                   UnaListSection(
-                    header: Text('Showing ${filtered.length} ingredients'),
+                    header: Text(
+                      s.tr(
+                        '${filtered.length} Zutaten angezeigt',
+                        'Showing ${filtered.length} ingredients',
+                      ),
+                    ),
                     children: [
                       for (final item in filtered)
                         UnaListTile(
-                          title: Text(item.name),
+                          title: Text(item.localizedName(isGerman: s.isDe)),
                           subtitle: Text(
                             item.hasNutrition
-                                ? '${item.category} · P ${item.proteinPer100g?.round() ?? 0}g · C ${item.carbsPer100g?.round() ?? 0}g · F ${item.fatPer100g?.round() ?? 0}g'
-                                : '${item.category} · No macros set',
+                                ? '${s.ingredientCategory(item.category)} · P ${item.proteinPer100g?.round() ?? 0}g · ${s.carbsShort} ${item.carbsPer100g?.round() ?? 0}g · ${s.fatShort} ${item.fatPer100g?.round() ?? 0}g'
+                                : '${s.ingredientCategory(item.category)} · ${s.tr('Keine Makros', 'No macros set')}',
                           ),
                           value: Text(
                             item.hasNutrition
@@ -461,7 +566,11 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     UnaBadge.secondary(
-                                      child: Text(item.sourceLabel),
+                                      child: Text(
+                                        s.nutritionSourceLabel(
+                                          item.nutritionSource,
+                                        ),
+                                      ),
                                     ),
                                     UnaIconButton.ghost(
                                       size: UnaButtonSize.sm,
@@ -469,7 +578,8 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                                         PhosphorIconsRegular.trash,
                                         color: scheme.destructive,
                                       ),
-                                      semanticLabel: 'Delete ${item.name}',
+                                      semanticLabel:
+                                          '${s.delete} ${item.localizedName(isGerman: s.isDe)}',
                                       onPressed: () =>
                                           widget.store.deleteIngredient(item),
                                     ),

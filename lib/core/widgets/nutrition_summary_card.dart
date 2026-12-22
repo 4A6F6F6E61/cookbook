@@ -1,12 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import '../../app/l10n/app_strings.dart';
 import '../nutrition/nutrition_calculator.dart';
 
 class NutritionSummaryCard extends StatelessWidget {
   const NutritionSummaryCard({
     required this.nutrition,
-    this.title = 'Nutrition per serving',
+    this.title,
     this.subtitle,
     this.isEstimating = false,
     this.onEstimateMissing,
@@ -14,7 +15,7 @@ class NutritionSummaryCard extends StatelessWidget {
   });
 
   final NutritionSummary nutrition;
-  final String title;
+  final String? title;
   final String? subtitle;
   final bool isEstimating;
   final VoidCallback? onEstimateMissing;
@@ -23,6 +24,7 @@ class NutritionSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = UnaTheme.of(context);
     final scheme = theme.colorScheme;
+    final s = AppStrings.of(context);
 
     final proteinKcal = nutrition.protein * 4;
     final carbsKcal = nutrition.carbs * 4;
@@ -30,26 +32,29 @@ class NutritionSummaryCard extends StatelessWidget {
 
     final segments = [
       UnaChartSegment(
-        label: 'Protein (${nutrition.protein.round()}g)',
+        label: '${s.protein} (${nutrition.protein.round()}g)',
         value: proteinKcal > 0 ? proteinKcal : 0.1,
       ),
       UnaChartSegment(
-        label: 'Carbs (${nutrition.carbs.round()}g)',
+        label: '${s.carbs} (${nutrition.carbs.round()}g)',
         value: carbsKcal > 0 ? carbsKcal : 0.1,
       ),
       UnaChartSegment(
-        label: 'Fat (${nutrition.fat.round()}g)',
+        label: '${s.fat} (${nutrition.fat.round()}g)',
         value: fatKcal > 0 ? fatKcal : 0.1,
       ),
     ];
 
     final coverageText = subtitle ??
         (nutrition.totalIngredients == 0
-            ? 'Add ingredients to calculate macros automatically.'
-            : '${nutrition.matchedIngredients} of ${nutrition.totalIngredients} ingredients matched');
+            ? s.addIngredientsForMacros
+            : s.matchedIngredientsCount(
+                nutrition.matchedIngredients,
+                nutrition.totalIngredients,
+              ));
 
     return UnaCard(
-      title: Text(title),
+      title: Text(title ?? s.nutritionPerServing),
       description: Text(coverageText),
       action: (nutrition.missingCount > 0 && onEstimateMissing != null)
           ? UnaButton.outline(
@@ -57,23 +62,21 @@ class NutritionSummaryCard extends StatelessWidget {
               loading: isEstimating,
               leading: const PhosphorIcon(PhosphorIconsRegular.sparkle),
               onPressed: isEstimating ? null : onEstimateMissing,
-              child: Text('Estimate (${nutrition.missingCount})'),
+              child: Text(s.estimateCount(nutrition.missingCount)),
             )
           : null,
       child: !nutrition.hasData
           ? UnaEmpty(
               icon: const PhosphorIcon(PhosphorIconsRegular.chartPieSlice),
-              title: const Text('No nutrition data yet'),
-              description: const Text(
-                'Link ingredients from the catalog or use smart estimation to calculate calories and macros.',
-              ),
+              title: Text(s.noNutritionYet),
+              description: Text(s.noNutritionDesc),
               actions: [
                 if (onEstimateMissing != null && nutrition.totalIngredients > 0)
                   UnaButton(
                     loading: isEstimating,
                     leading: const PhosphorIcon(PhosphorIconsRegular.sparkle),
                     onPressed: isEstimating ? null : onEstimateMissing,
-                    child: const Text('Smart Estimate Macros'),
+                    child: Text(s.smartEstimateMacros),
                   ),
               ],
             )
@@ -85,7 +88,7 @@ class NutritionSummaryCard extends StatelessWidget {
                   width: compact ? double.infinity : 196,
                   child: UnaDonutChart(
                     segments: segments,
-                    semanticLabel: 'Macro breakdown chart',
+                    semanticLabel: s.nutritionPerServing,
                     center: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Column(
@@ -112,14 +115,14 @@ class NutritionSummaryCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: _MacroPill(
-                            label: 'Protein',
+                            label: s.protein,
                             value: '${nutrition.protein.round()}g',
                             accentColor: scheme.chart1,
                           ),
                         ),
                         Expanded(
                           child: _MacroPill(
-                            label: 'Carbs',
+                            label: s.carbs,
                             value: '${nutrition.carbs.round()}g',
                             accentColor: scheme.chart2,
                           ),
@@ -131,14 +134,14 @@ class NutritionSummaryCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: _MacroPill(
-                            label: 'Fat',
+                            label: s.fat,
                             value: '${nutrition.fat.round()}g',
                             accentColor: scheme.chart3,
                           ),
                         ),
                         Expanded(
                           child: _MacroPill(
-                            label: 'Fiber',
+                            label: s.fiber,
                             value: '${nutrition.fiber.round()}g',
                             accentColor: scheme.tint,
                           ),

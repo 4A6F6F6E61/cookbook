@@ -1,3 +1,4 @@
+import '../../app/l10n/app_strings.dart';
 import 'ingredient.dart';
 
 class RecipeIngredient {
@@ -24,6 +25,14 @@ class RecipeIngredient {
   final String section;
   final int position;
   final Ingredient? ingredient;
+
+  String localizedName({required bool isGerman, Ingredient? resolved}) {
+    final ref = ingredient ?? resolved;
+    if (ref != null) {
+      return ref.localizedName(isGerman: isGerman);
+    }
+    return name;
+  }
 
   factory RecipeIngredient.fromJson(Map<String, dynamic> json) {
     final linked = json['ingredient'] is Map<String, dynamic>
@@ -91,11 +100,14 @@ class RecipeIngredient {
     );
   }
 
-  String formatQuantity({double scale = 1.0}) {
+  String formatQuantity({double scale = 1.0, AppStrings? strings}) {
     if (quantity == null) return '';
     final scaled = quantity! * scale;
     final formatted = formatAmount(scaled);
-    return unit.trim().isEmpty ? formatted : '$formatted ${unit.trim()}';
+    final rawUnit = unit.trim();
+    if (rawUnit.isEmpty) return formatted;
+    final displayUnit = strings != null ? strings.unitLabel(rawUnit) : rawUnit;
+    return '$formatted $displayUnit';
   }
 
   static String formatAmount(double value) {

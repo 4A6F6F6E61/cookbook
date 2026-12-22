@@ -202,8 +202,8 @@ class CookbookStore extends ChangeNotifier {
     return _repository.deleteRecipeImage(storagePath);
   }
 
-  Future<void> importStarterRecipes() async {
-    final drafts = StarterRecipes.build(_ingredients);
+  Future<void> importStarterRecipes({required bool isGerman}) async {
+    final drafts = StarterRecipes.build(_ingredients, isGerman: isGerman);
     for (final draft in drafts) {
       await saveRecipe(
         recipe: draft.recipe,
@@ -245,10 +245,12 @@ class CookbookStore extends ChangeNotifier {
   Future<NutritionEstimateResult> estimateAndSaveIngredient(
     String name, {
     bool saveToCatalog = true,
+    String language = 'de',
   }) async {
     final result = await _repository.estimateIngredientNutrition(
       name,
       saveToCatalog: saveToCatalog,
+      language: language,
     );
     if (saveToCatalog && result.ingredient.id.isNotEmpty) {
       final exists = _ingredients.any((i) => i.id == result.ingredient.id);
@@ -262,9 +264,12 @@ class CookbookStore extends ChangeNotifier {
   }
 
   /// Estimates missing ingredients for a saved [Recipe] and links them to the catalog.
-  Future<int> estimateMissingForRecipe(Recipe recipe) async {
+  Future<int> estimateMissingForRecipe(
+    Recipe recipe, {
+    String language = 'de',
+  }) async {
     final byId = {for (final i in _ingredients) i.id: i};
-    final byName = {for (final i in _ingredients) i.normalizedName: i};
+    final byName = NutritionCalculator.buildNameLookup(_ingredients);
 
     var updatedCount = 0;
     final updatedIngredients = [...recipe.ingredients];
@@ -289,7 +294,10 @@ class CookbookStore extends ChangeNotifier {
       }
 
       try {
-        final est = await estimateAndSaveIngredient(item.name);
+        final est = await estimateAndSaveIngredient(
+          item.name,
+          language: language,
+        );
         if (item.id.isNotEmpty && est.ingredient.id.isNotEmpty) {
           await _repository.linkRecipeIngredient(item.id, est.ingredient.id);
         }
@@ -299,6 +307,9 @@ class CookbookStore extends ChangeNotifier {
         );
         byId[est.ingredient.id] = est.ingredient;
         byName[est.ingredient.normalizedName] = est.ingredient;
+        if (est.ingredient.nameDe != null) {
+          byName[est.ingredient.normalizedNameDe] = est.ingredient;
+        }
         updatedCount++;
       } catch (_) {
         // Keep moving through remaining ingredients.
@@ -389,12 +400,15 @@ class CookbookStore extends ChangeNotifier {
   // Shopping List
   // ---------------------------------------------------------------------------
 
-  Future<void> addManualShoppingItem(String rawInput) async {
+  Future<void> addManualShoppingItem(
+    String rawInput, {
+    required bool isGerman,
+  }) async {
     final parsed = IngredientParser.parse(rawInput);
     if (parsed.name.isEmpty) return;
     final matched = IngredientParser.findBestMatch(parsed.name, _ingredients);
     await _addOrMergeShoppingItem(
-      name: matched?.name ?? parsed.name,
+      name: matched?.localizedName(isGerman: isGerman) ?? parsed.name,
       quantity: parsed.quantity,
       unit: parsed.unit,
       category: matched?.category ?? 'Other',
@@ -405,6 +419,7 @@ class CookbookStore extends ChangeNotifier {
   Future<int> addRecipeToShoppingList(
     Recipe recipe, {
     int? targetServings,
+    required bool isGerman,
   }) async {
     final scale = (targetServings ?? recipe.servings) /
         (recipe.servings > 0 ? recipe.servings : 1);
@@ -416,7 +431,7 @@ class CookbookStore extends ChangeNotifier {
           (ri.ingredientId != null ? byId[ri.ingredientId!] : null) ??
           IngredientParser.findBestMatch(ri.name, _ingredients);
       await _addOrMergeShoppingItem(
-        name: ri.name,
+        name: ri.localizedName(isGerman: isGerman, resolved: matched),
         quantity: ri.quantity != null ? ri.quantity! * scale : null,
         unit: ri.unit,
         category: matched?.category ?? 'Other',
@@ -428,7 +443,9 @@ class CookbookStore extends ChangeNotifier {
     return count;
   }
 
-  Future<int> generateShoppingListFromCurrentWeek() async {
+  Future<int> generateShoppingListFromCurrentWeek({
+    required bool isGerman,
+  }) async {
     var added = 0;
     for (final entry in _mealPlans) {
       final recipe = recipeById(entry.recipeId);
@@ -436,6 +453,7 @@ class CookbookStore extends ChangeNotifier {
       added += await addRecipeToShoppingList(
         recipe,
         targetServings: entry.servings,
+        isGerman: isGerman,
       );
     }
     return added;
