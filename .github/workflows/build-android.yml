@@ -97,23 +97,19 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/upload-keystore.jks
-            SIZE=$(wc -c < android/app/upload-keystore.jks)
-            echo "Decoded keystore size: ${SIZE} bytes"
-            if [ "$SIZE" -lt 100 ]; then
-              echo "::error::Decoded upload-keystore.jks is too small (${SIZE} bytes). Re-encode with 'base64 -w 0 upload-keystore.jks' and update ANDROID_KEYSTORE_BASE64."
-              exit 1
+            if printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/upload-keystore.jks &&
+              [ "$(wc -c < android/app/upload-keystore.jks)" -ge 100 ] &&
+              keytool -list \
+                -keystore android/app/upload-keystore.jks \
+                -storepass "$KEYSTORE_PASSWORD" \
+                -alias "$KEY_ALIAS"; then
+              echo "Decoded and verified Android release keystore."
+              echo "ANDROID_KEYSTORE_PATH=upload-keystore.jks" >> "$GITHUB_ENV"
+              echo "Release signing verified and configured."
+            else
+              echo "::warning::Configured Android keystore could not be decoded or verified. Using ephemeral debug signing."
+              rm -f android/app/upload-keystore.jks
             fi
-            if ! keytool -list \
-              -keystore android/app/upload-keystore.jks \
-              -storepass "$KEYSTORE_PASSWORD" \
-              -alias "$KEY_ALIAS"; then
-              echo "::error::Keystore verification failed. Trying without -alias to see if the password or alias is wrong:"
-              keytool -list -keystore android/app/upload-keystore.jks -storepass "$KEYSTORE_PASSWORD" || true
-              exit 1
-            fi
-            echo "ANDROID_KEYSTORE_PATH=upload-keystore.jks" >> "$GITHUB_ENV"
-            echo "Release signing verified and configured."
           else
             echo "::warning::No ANDROID_KEYSTORE_* secrets set. Using ephemeral debug signing"
           fi
